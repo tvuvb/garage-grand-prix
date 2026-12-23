@@ -6,6 +6,7 @@ import { runRace } from "./races.mjs";
 import { phoneBot } from "./bot.mjs";
 import { createRace, prng } from "../../js/race.js";
 import { createCameraRig } from "../../js/camera.js";
+import { assist } from "../../js/physics.js";
 let bad = 0; const ok = (name, pass, info = "") => { if (!pass) bad++; console.log(`${pass ? "ok  " : "FAIL"} ${name}${info ? "  " + info : ""}`); };
 const f1 = v => v.toFixed(1), spec = id => CARS.find(c => c.id === id), by = fn => Object.fromEntries(CARS.map(c => [c.id, fn(c)]));
 
@@ -14,6 +15,19 @@ const S = by(straight), B = by(c => braking(c, 100)), C = by(c => cornering(c, 1
 ok("top speed order One:1 > P1 > SV > AMG > GT3 RS", S.one1.top > S.p1gtr.top && S.p1gtr.top > S.murcielago.top && S.murcielago.top > S.amggt.top && S.amggt.top > S.gt3rs.top, CARS.map(c => f1(S[c.id].top)).join(" "));
 ok("GT3 RS brakes shortest, SV longest", Math.min(...Object.values(B)) === B.gt3rs && Math.max(B.gt3rs, B.p1gtr, B.amggt) < B.murcielago, CARS.map(c => f1(B[c.id])).join(" "));
 ok("GT3 RS then P1 corner best", C.gt3rs > C.p1gtr && C.p1gtr > Math.max(C.one1, C.amggt, C.murcielago), CARS.map(c => C[c.id].toFixed(2)).join(" "));
+// An accelerator signal must never override automatic lift, even if a controller is held down.
+{
+  const throttle = (raw, auto = true) => {
+    const c = onPad(spec("one1"), 40);
+    for (let i = 0; i < 120; i++) assist(c, raw, DT, true, auto, false);
+    return c.throttle;
+  };
+  const corner = throttle({ steer: 1 });
+  ok("automatic throttle lifts at full lock with or without a pedal signal",
+    corner > .34 && corner < .36 && throttle({ steer: 1, throttle: 1 }) === corner && throttle({}) === 1);
+  ok("automatic throttle yields to the brake and drift, manual throttle stays analog",
+    throttle({ throttle: 1, brake: .5 }) === 0 && throttle({ handbrake: 1 }) === .75 && throttle({ throttle: .4 }, false) === .4);
+}
 // ── slides ──
 for (const c of CARS) { const s = slideTest(c); ok(`${c.id} handbrake slide holds 2 s and recovers`, s.max > 15 && s.max < 60 && s.held > 1.6 && s.tRec > 0 && s.tRec < 1.6 && s.peakAfter < 6, `max ${f1(s.max)}° held ${f1(s.held)} s, ${f1(s.vEnd)} km/h after, straight in ${f1(s.tRec)} s`); }
 for (const c of CARS) {                      // quick full left-right thumb flicks at 200 km/h must not spin the car
@@ -86,6 +100,26 @@ for (const kind of ["grass", "gravel"]) {
   const run = sec => { for (let t = 0; t < sec; t += DT) { r.step(DT, {}); ev.push(...r.events); r.events.length = 0; } };
   put(T.length - 5, 1, 40); run(1); const s1 = p.sim.dist > 0; put(30, -1, 40); run(1.5); const wrong = p.wrongWay, back = p.sim.dist < 0; put(T.length - 40, 1, 40); run(1.5); ok("crossing back and forth counts no lap", s1 && back && p.lap === 1 && !ev.some(e => e.type === "lap" && e.car === p)); ok("wrong way seen and cleared", wrong && !p.wrongWay && ev.filter(e => e.type === "wrongway").length === 2);
   p.h += 2; p.vx = p.vz = 0; r.resetCar(p); ok("reset puts the car on the road, facing forward", Math.abs(p.track.d) < 6 && Math.abs(p.h - p.track.h) < .1);
+}
+// Both cars cross in one step. Swap the grid, then swap the winner.
+for (const grid of [0, 4]) for (const playerWins of [true, false]) {
+  const r = createRace({ track: T, playerId: "one1", laps: 1, grid, seed: 7 });
+  while (r.phase !== "racing") r.step(DT);
+  r.time = 100; r.events.length = 0;
+  const rival = r.cars.find(c => !c.isPlayer);
+  const expected = playerWins ? [r.player, rival] : [rival, r.player];
+  expected.forEach((c, i) => {
+    const p = T.at(i ? -.4 : -.1, i ? -3 : 3);
+    Object.assign(c, { x: p.x, z: p.z, h: p.h, speed: 60, vx: 60 * Math.cos(p.h), vz: -60 * Math.sin(p.h), gear: 4 });
+    T.locate(c.x, c.z, null, c.track);
+    c.sim.dist = c.sim.lastS = c.track.s;
+  });
+  r.step(DT);
+  const finishes = r.events.filter(e => e.type === "finish"), rows = r.results();
+  ok(`photo finish, grid ${grid + 1}, player ${playerWins ? "wins" : "second"}`,
+    finishes.length === 2 && Math.abs(rows[1].gap - .005) < .0001 &&
+    expected.every((c, i) => finishes[i].car === c && finishes[i].position === i + 1 &&
+      c.position === i + 1 && r.order[i] === c && rows[i].id === c.id && rows[i].position === i + 1));
 }
 // ── trial ──
 { const r = createRace({ track: T, playerId: "gt3rs", mode: "trial", laps: 2, seed: 1 }), bot = phoneBot(T, prng(5)), laps = []; for (let t = 0; t < 260 && r.phase !== "finished"; t += DT) { r.step(DT, bot(r.player, DT)); for (const e of r.events) if (e.type === "lap") laps.push(e.time); r.events.length = 0; } ok("trial: flying start, two timed laps, alone", r.cars.length === 1 && laps.length === 2 && r.phase === "finished", laps.map(f1).join(" ")); }

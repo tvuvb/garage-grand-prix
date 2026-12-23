@@ -95,6 +95,7 @@ async function upright(browser, server, errors) {
 }
 
 (async () => {
+  require("fs").mkdirSync(OUT, { recursive: true });
   const server = await serve(ROOT), browser = await chromium.launch(), errors = [];
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage(); page.on("pageerror", e => errors.push(e.message));
@@ -257,16 +258,25 @@ async function upright(browser, server, errors) {
   await up(2); await up(1); await full();
   await page.screenshot({ path: `${OUT}/13-manual-right-844x390.png` });
 
-  // automatic throttle: no throttle pedal, the same brake
+  // Follow actual thumb inputs through the same assist used by the simulation.
+  const assisted = () => page.evaluate(async () => {
+    const { assist, createCar } = await import("/js/physics.js");
+    const car = createCar(T.CARS[0], true);
+    car.speed = 40;
+    const raw = T.input.read(1, car.speed);
+    for (let i = 0; i < 120; i++) assist(car, raw, 1 / 120, T.settings.steerHelp, T.settings.autoThrottle, false);
+    return { ...raw, throttle: car.throttle };
+  });
   await set(true, "left");
-  c = await full(); check(c.throttle === 1 && c.brake === 0, "automatic throttle is full with no touches");
+  c = await assisted(); check(c.throttle === 1 && c.brake === 0, "automatic throttle is full with no touches");
   check(!(await page.locator(".ctl:not(.ghost) .pad.gas").isVisible()), "no throttle pedal in automatic");
   const ab = await mid(".pad.brake"), ad = await mid(".pad.drift");
   await down(1, 200, 250); await move(1, 130, 250);
-  await press(2, ab.x, ab.y, 0.5); c = await full(); check(near(c.brake, 0.5) && near(c.throttle, Math.max(0, 1 - c.brake * 1.6)) && c.steer === -1, `second thumb brakes while steering (${c.brake.toFixed(2)}), throttle eases off`);
-  await up(2); c = await full(); check(c.brake === 0 && c.throttle === 1 && c.steer === -1, "lifting the brake thumb keeps steering");
+  c = await assisted(); check(near(c.throttle, .35) && c.steer === -1, "full steering at speed reduces automatic throttle");
+  await press(2, ab.x, ab.y, 0.5); c = await assisted(); check(near(c.brake, 0.5) && c.throttle === 0 && c.steer === -1, "a half brake press cuts power while steering");
+  await up(2); c = await assisted(); check(c.brake === 0 && near(c.throttle, .35) && c.steer === -1, "lifting the brake thumb keeps steering and restores cornering power");
   await press(2, ab.x, ab.y, 0.5); await full(); await move(2, ad.x, ab.y - 28); c = await full(); check(near(c.brake, 0.5) && c.handbrake === 1, "sliding from brake onto drift holds both");
-  await up(2); await full(); await down(2, ad.x, ad.y); c = await full(); check(c.handbrake === 1 && c.brake === 0 && c.throttle === 1, "drift alone is just the handbrake");
+  await up(2); await full(); await down(2, ad.x, ad.y); c = await assisted(); check(c.handbrake === 1 && c.brake === 0 && c.throttle === .75, "drift keeps the automatic drift throttle");
   await up(2); await up(1);
   await page.evaluate(() => { T.settings.autoThrottle = true; T.ui.show("menu"); T.ui.show("race", { race: T.race }); });
 

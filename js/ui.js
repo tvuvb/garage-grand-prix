@@ -51,6 +51,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
   <section class="screen menu" data-screen="menu" hidden>
     <div class="stage">
       <header><button type="button" class="round" data-act="settings" aria-label="Settings">${GEAR}</button><h1>Garage Grand Prix<small></small></h1></header>
+      <div class="offline" hidden><span role="status"></span><button type="button" hidden>Retry</button></div>
       <button type="button" class="round arrow prev" data-act="prev" aria-label="Previous car">${ARROW("M15 4l-8 8 8 8")}</button>
       <button type="button" class="round arrow next" data-act="next" aria-label="Next car">${ARROW("M9 4l8 8-8 8")}</button>
       <div class="dots">${cars.map((c, i) => `<button type="button" data-car="${i}" aria-label="${esc(c.name)}"><i></i></button>`).join("")}</div>
@@ -281,7 +282,10 @@ export function createUI(root, { cars, tracks, settings, on }) {
   function newRace(data) {
     const race = data.race;
     info = { mode: data.mode || race?.mode || opt.mode, laps: data.laps || race?.laps || opt.laps };
-    cache.clear(); trace.cur = []; trace.best = []; trace.lap = 0; trace.bin = -1; trace.time = Infinity;
+    cache.clear(); trace.cur = []; trace.lap = 0; trace.bin = -1;
+    trace.time = info.mode === "trial" && race?.player.bestLap > 0 ? race.player.bestLap : Infinity;
+    const splits = data.splits;
+    trace.best = splits?.time === trace.time && splits.bin === BIN && Array.isArray(splits.values) ? splits.values : [];
     el.delta.hidden = true; el.toast.textContent = ""; el.toast.className = "toast"; el.wrong.hidden = true; el.lights.hidden = true;
     screens.race.classList.toggle("trial", info.mode === "trial");
     if (race) {
@@ -292,18 +296,25 @@ export function createUI(root, { cars, tracks, settings, on }) {
     }
   }
 
+  function bestSplits() {
+    return { time: trace.time, bin: BIN, values: trace.best };
+  }
+
   function delta(p) {
     if (p.lap !== trace.lap) {
-      if (trace.lap > 0 && p.lastLap > 0 && p.lastLap < trace.time && trace.cur.length) {
+      if (trace.lap > 0 && p.lastLap > 0) {
         if (isFinite(trace.time)) showDelta("Last lap", p.lastLap - trace.time);
-        trace.time = p.lastLap; trace.best = trace.cur;
-      } else if (trace.lap > 0 && isFinite(trace.time) && p.lastLap > 0) showDelta("Last lap", p.lastLap - trace.time);
+        if (p.lastLap < trace.time) { trace.time = p.lastLap; trace.best = trace.cur; }
+      }
       trace.lap = p.lap; trace.cur = []; trace.bin = -1;
     }
     const bin = Math.floor((p.track?.s || 0) / BIN);
     if (bin === trace.bin || bin * BIN > p.lapTime * 120 + 80) return;        // still behind the line at the start
     trace.bin = bin; trace.cur[bin] = p.lapTime;
-    if (trace.best[bin] != null && p.lapTime > 3) showDelta("To best", p.lapTime - trace.best[bin]);
+    if (p.lapTime > 3) {
+      if (Number.isFinite(trace.best[bin])) showDelta("To best", p.lapTime - trace.best[bin]);
+      else if (!el.delta.hidden) el.delta.hidden = true;
+    }
   }
   function showDelta(label, d) {
     el.delta.hidden = false; text(el.deltaLabel, label);
@@ -379,5 +390,5 @@ export function createUI(root, { cars, tracks, settings, on }) {
 
   document.addEventListener("visibilitychange", () => { if (document.hidden && screen === "race") on.pause?.(); });
   checks();
-  return { show, frame, flash, progress, get selected() { return cars[index].id; } };
+  return { show, frame, flash, progress, bestSplits, get selected() { return cars[index].id; } };
 }

@@ -18,6 +18,7 @@ Right of forward = (sin h, cos h). Lateral offset `d` is + to the right. Steerin
 ## Input (js/input.js) — everything is a smooth amount, never on/off
 `createInput(el, settings) -> { read(dt, speed) -> controls, setSettings(s), setEnabled(bool), on(name, fn), lastDevice, layout }`
 controls = `{ steer:-1..1, throttle:0..1, brake:0..1, handbrake:0..1, look:-1|0|1 }` (same object reused). look 1 = look back.
+Throttle reports the driver's input. In automatic mode, `assist()` sets engine power from steering, speed, brake and drift for both the player and the phone bot.
 Events: `camera`, `pause`, `reset`. Sources: touch, keyboard (ramped), Gamepad API (sticks/triggers; axis mapping kept in one table so a sim wheel can be added later).
 Touch: one thumb steers. The other has Throttle (outer edge), Brake (inward) and Drift (a bar above both); `steerSide:"right"` mirrors them; automatic throttle drops the Throttle pedal. Pedals are analog and relative: every press, and every swap, starts at zero wherever the thumb lands, and 56 px up from there is full; the zero point follows the thumb past either end. Output is eased at 20 per second both ways. The Drift button is off by default (`driftButton`; the keyboard and gamepad handbrake always work). With it on, Drift starts only once the pedal is full and the thumb is in the bar. A thumb on a pedal stays held, swaps pedals by sliding sideways, and sliding up onto Drift keeps the pedal's last amount. `upgrade(saved)` drops the old automatic-throttle default from settings saved without `controls: 2`.
 `layout` = `{side, lock, brake, drift, throttle|null}` boxes in the game's own coordinates.
@@ -52,7 +53,8 @@ Pitch +nose up, roll + leans right.
 `createEffects(track) -> { group, update(race, dt, camera), clear() }`: skid marks, tyre smoke, gravel/grass dust, sparks on hits, speed streaks in slipstream. Pooled, no allocation per frame.
 
 ## Screens (js/ui.js, css/style.css) and sound (js/audio.js)
-`createUI(root, { cars: CARS, tracks: TRACKS, settings, on }) -> { show("menu"|"race"|"pause"|"results"|"loading", data), frame(race, dt), flash(text, kind), progress(0..1,label), selected }`
+`createUI(root, { cars: CARS, tracks: TRACKS, settings, on }) -> { show("menu"|"race"|"pause"|"results"|"loading", data), frame(race, dt), flash(text, kind), progress(0..1,label), bestSplits(), selected }`
+In time trials, pass the saved `splits` to `show("race", data)` and save `bestSplits()` after `frame()` on a new record. The numeric best and its matching splits share one storage write per record. Older records without splits still support full-lap comparisons.
 `on = { select(id), start({carId, trackId, mode, laps, difficulty}), pause(), resume(), restart(), quit(), setting(key,value), camera(), reset() }`
 settings = `{ camera, autoThrottle:false, controls:2, steerHelp:true, sound:0..1, units:"km/h"|"mph", steerSide:"left"|"right", quality }` saved in localStorage (try/catch).
 `createAudio() -> { unlock() (call from a tap), frame(race, dt, camMode), ui(name), setVolume(v), suspend(), resume() }`. All sound made in code with WebAudio.

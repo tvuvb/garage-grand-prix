@@ -8,7 +8,7 @@ An arcade racing game for iPhone that works offline. Five cars from a die-cast c
 
 1. Open the link above in Safari while you are online.
 2. Tap Share, then Add to Home Screen.
-3. Open the game from the Home Screen once while still online, and wait for the menu.
+3. Open the game from the Home Screen while still online. Wait for **Ready offline** in the garage before disconnecting. If the download fails, reconnect and tap **Retry**.
 
 After that it also starts in airplane mode.
 

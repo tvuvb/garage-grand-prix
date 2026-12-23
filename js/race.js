@@ -17,7 +17,7 @@ export function createRace({ track: T, playerId = CARS[0].id, laps = 3, mode = "
   const quali = new Map(others.map(c => [c, speedProfile(T, c.spec).time * (1 + (rnd() - .5) * 2 * LUCK)])); others.sort((a, b) => quali.get(a) - quali.get(b));
   const slot = grid == null ? others.length : clamp(grid, 0, others.length), cars = others.slice(); cars.splice(slot, 0, player);          // cars[] keeps grid order
   const drivers = cars.map(c => c.isPlayer ? createDriver(c, T, rnd, { ...LEVELS[1], pace: .9 }) : createDriver(c, T, rnd, level, level.steps[others.indexOf(c)] || 0)), order = cars.slice(), events = [], tmp = {};
-  const line = racingLine(T); let done = 0, wrongT = 0, clock = 0;
+  const line = racingLine(T), finishers = []; let done = 0, clock = 0;
 
   const put = (c, s, d, v) => {
     T.at(s, d, tmp); c.x = tmp.x; c.z = tmp.z; c.h = tmp.h; c.vx = Math.cos(c.h) * v; c.vz = -Math.sin(c.h) * v; c.speed = v; c.yawRate = 0; c.steer = c.wheelSteer = 0;
@@ -63,6 +63,15 @@ export function createRace({ track: T, playerId = CARS[0].id, laps = 3, mode = "
       for (let i = 0; i < cars.length; i++) collideWall(cars[i], k ? 0 : dt, T, events);
     }
     for (let i = 0; i < cars.length; i++) progress(cars[i], dt);
+    if (finishers.length) {
+      // Several cars can cross in this step. Assign places only after timing them all.
+      finishers.sort((a, b) => a.sim.finishTime - b.sim.finishTime || a.position - b.position);
+      for (const car of finishers) {
+        car.sim.place = ++done;
+        events.push({ type: "finish", car, position: car.sim.place });
+      }
+      finishers.length = 0;
+    }
     sortOrder(); wrongWay(dt);
   }
 
@@ -100,10 +109,18 @@ export function createRace({ track: T, playerId = CARS[0].id, laps = 3, mode = "
     S.lastS = c.track.s; if (S.dist > S.maxDist) S.maxDist = S.dist;
     if (!S.running) { if (S.dist >= 0) { S.running = true; S.lapStart = race.time = S.dist / Math.max(c.speed, 1); S.lapStart = 0; } else return; }
     if (S.dist >= c.lap * len) {
-      const at = race.time - (S.dist - c.lap * len) / Math.max(c.speed, 1), time = at - S.lapStart, best = !c.bestLap || time < c.bestLap;
+      // Interpolate along the track so even a sliding car crosses within this step.
+      const fraction = ds > 0 ? clamp((S.dist - c.lap * len) / ds, 0, 1) : 0;
+      const at = race.time - dt * fraction, time = at - S.lapStart, best = !c.bestLap || time < c.bestLap;
       if (!c.finished) {
         c.lastLap = time; if (best) c.bestLap = time; events.push({ type: "lap", car: c, lap: c.lap, time, best });
-        if (c.lap >= laps) { c.finished = true; S.finishTime = at; S.place = ++done; events.push({ type: "finish", car: c, position: done }); if (c.isPlayer) { race.phase = "finished"; const D = drivers[cars.indexOf(c)]; D.off = c.track.d - line.off[c.track.i]; D.offV = 0; } }
+        if (c.lap >= laps) {
+          c.finished = true; S.finishTime = at; finishers.push(c);
+          if (c.isPlayer) {
+            race.phase = "finished";
+            const D = drivers[cars.indexOf(c)]; D.off = c.track.d - line.off[c.track.i]; D.offV = 0;
+          }
+        }
       }
       S.lapStart = at; c.lap++;
     }

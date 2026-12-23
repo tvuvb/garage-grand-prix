@@ -79,8 +79,11 @@ async function startRace(o) {
   models = race.cars.map(c => { const m = createCarModel(c.id, { lod: c.isPlayer ? "hi" : "lo" }); scene.add(m.group); return m; });
   setCamera(settings.camera); rig.snap(race.player);
   renderer.compile(scene, camera); for (const m of old) { scene.remove(m.group); m.dispose(); }
-  if (o.mode === "trial" && bests[bestKey(o)]) race.player.bestLap = bests[bestKey(o)];
-  lights = -1; resultsAt = 0; hinted = false; mode = "race"; ui.show("race", { race, mode: o.mode, laps: o.laps }); input.setEnabled(true); audio.resume();
+  const record = o.mode === "trial" ? bests[bestKey(o)] : 0;
+  if (Number.isFinite(record) && record > 0) race.player.bestLap = record;
+  lights = -1; resultsAt = 0; hinted = false; mode = "race";
+  ui.show("race", { race, mode: o.mode, laps: o.laps, splits: record && bests[bestKey(o) + "/splits"] });
+  input.setEnabled(true); audio.resume();
   if (document.hidden) pause();
 }
 function setCamera(name) {
@@ -112,7 +115,13 @@ function handleEvents() {
     else if (e.type === "count") { if (e.n === 0) ui.flash("Go!", "go"); audio.ui(e.n ? "count" : "go"); }
     else if (e.type === "lap" && e.car === race.player) {
       const trial = opts.mode === "trial", beat = e.best && (e.lap > 1 || bests[bestKey(opts)]);
-      if (trial && e.best) { bests[bestKey(opts)] = e.time; saveBests(); }
+      if (trial && e.best) {
+        // Keep the numeric record readable by older builds. Save both in one storage write.
+        const key = bestKey(opts);
+        bests[key] = e.time;
+        bests[key + "/splits"] = ui.bestSplits();
+        saveBests();
+      }
       if (!trial && e.lap === opts.laps - 1) ui.flash(beat && e.lap > 1 ? "Final lap, and your best yet" : "Final lap", "final"); else if (trial ? beat : e.best && e.lap > 1) ui.flash("Best lap", "best");
       audio.ui("lap");
     }

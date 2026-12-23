@@ -78,7 +78,10 @@ export function assist(c, raw, dt, help, auto, direct) {
   if (inB > .25 && u < .6 && !(inT > .3 && !auto)) { S.revT += dt; if (S.revT > .25) S.reverse = true; } else if (inB < .1 || u > 1) { S.revT = 0; if (u > -1 || inB < .1) S.reverse = false; }
   if (S.reverse) { c.throttle = inB; c.brake = 0; c.handbrake = inH; }
   else {
-    if (auto) inT = Math.max(inT, inB > .04 ? 0 : (inH > .3 ? .75 : 1 - V.autoLift * clamp((abs(s) - .8) / .2, 0, 1) * (1 - S.slide) * clamp((au - 9) / 6, 0, 1)));
+    if (auto) {
+      const lift = V.autoLift * clamp((abs(s) - .8) / .2, 0, 1) * (1 - S.slide) * clamp((au - 9) / 6, 0, 1);
+      inT = inB > .04 ? 0 : inH > .3 ? .75 : 1 - lift;
+    }
     else if (help && !direct) inT *= 1 - V.helpLift * clamp((abs(s) - .8) / .2, 0, 1) * (1 - S.slide) * (1 - inH) * clamp((au - 9) / 6, 0, 1);
     c.throttle = direct ? inT : c.throttle + clamp(inT - c.throttle, -9 * dt, 5 * dt);
     c.brake = u < -.5 && inT > .2 ? inT : inB; c.handbrake = inH;

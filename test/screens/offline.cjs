@@ -14,15 +14,39 @@ const ROOT = path.resolve(__dirname, "../.."), REAL = process.argv.includes("--r
   const build = () => execFileSync("node", [path.join(ROOT, "tools/build.mjs"), "--src", REAL ? ROOT : src, "--out", dist], { encoding: "utf8" });
   console.log(build());
   assert(!fs.existsSync(path.join(dist, "online/sw.js")) && !fs.existsSync(path.join(dist, "online/manifest.webmanifest")));
-  const server = await serve(path.join(dist, "offline")), browser = await chromium.launch();
+  // Hold a file only the worker needs, then fail it once. The garage must still be usable.
+  let pending;
+  const server = await serve(path.join(dist, "offline"), (req, res) => {
+    if (pending || req.url !== "/data/LGPL-3.0.txt") return false;
+    pending = res;
+    return true;
+  });
+  const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), errors = [];
   let page = await ctx.newPage(); page.on("pageerror", e => errors.push(e.message));
   const started = () => page.waitForFunction(real => real ? window.__game?.mode === "menu" : !!window.T, REAL, { timeout: 90000 });
   const version = () => page.evaluate(async () => (await caches.keys()).filter(k => k.startsWith("ggp-")));
   await page.goto(server.url); await started();
-  await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => navigator.serviceWorker.controller);
+  if (!REAL) await page.evaluate(() => T.menu());
+  const status = page.locator(".stage .offline span"), retry = page.locator(".stage .offline button");
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.installing);
+  await status.waitFor({ state: "visible" });
+  assert.strictEqual(await status.innerText(), "Saving for offline play…");
+  assert(await page.locator('.menu [data-act="go"]').isEnabled());
+  for (let i = 0; !pending && i < 100; i++) await page.waitForTimeout(50);
+  assert(pending, "expected an outstanding cache request");
+  pending.writeHead(503).end();
+  await retry.waitFor({ state: "visible" });
+  assert.strictEqual(await status.innerText(), "Offline copy not saved");
+  assert(!await page.evaluate(() => !!navigator.serviceWorker.controller));
+  await retry.tap();
+  const ready = () => page.waitForFunction(() => navigator.serviceWorker.controller &&
+    document.querySelector(".stage .offline span")?.textContent === "Ready offline");
+  await ready();
+  assert(await retry.isHidden());
+  console.log("ok  first install stays pending, reports failure and retries from the garage");
   const first = await version(); assert.strictEqual(first.length, 1); console.log("ok  installed " + first);
-  await ctx.setOffline(true); server.close(); await page.reload(); await started(); console.log("ok  starts with no network");
+  await ctx.setOffline(true); server.close(); await page.reload(); await started(); await ready(); console.log("ok  starts with no network");
   await page.screenshot({ path: path.join(__dirname, "shots", REAL ? "16-offline-real.png" : "15-offline-stub.png") });
   assert(!errors.length, errors.join());
 

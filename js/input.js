@@ -229,7 +229,8 @@ export function createInput(el, settings) {
     out.steer = clamp(steering || touchSteer ? touchSteer : pad.steer || k.steer);
     out.brake = Math.max(touchBrake, pad.brake, k.brake);
     out.handbrake = Math.max(hand, pad.handbrake, k.hand);
-    out.throttle = settings.autoThrottle === false ? Math.max(touchGas, pad.throttle, k.throttle) : Math.max(0, 1 - out.brake * 1.6);
+    // Only report the driver's pedal. The physics assist handles automatic acceleration.
+    out.throttle = Math.max(touchGas, pad.throttle, k.throttle);
     out.look = look || pad.look || held("look") ? 1 : 0;
     fill("brake", out.brake); fill("gas", out.throttle);
     return out;

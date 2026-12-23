@@ -19,6 +19,7 @@ const copy = to => { rmSync(to, { recursive: true, force: true }); mkdirSync(to,
 const online = join(out, "online"), offline = join(out, "offline");
 copy(online); copy(offline);
 cpSync(join(PWA, "manifest.webmanifest"), join(offline, "manifest.webmanifest"));
+cpSync(join(PWA, "install.js"), join(offline, "install.js"));
 cpSync(join(PWA, "icons"), join(offline, "icons"), { recursive: true });
 
 let html = readFileSync(join(offline, "index.html"), "utf8");
@@ -32,7 +33,7 @@ const head = [
   '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
   '<meta name="apple-mobile-web-app-title" content="Grand Prix">',
   /name="theme-color"/.test(html) ? "" : '<meta name="theme-color" content="#1b1f1c">',
-  '<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("Offline copy not saved:", e)));</script>'
+  '<script defer src="install.js"></script>'
 ].filter(Boolean).join("\n");
 if (!html.includes("</head>")) { console.error("Cannot build: index.html has no </head>."); process.exit(1); }
 writeFileSync(join(offline, "index.html"), html.replace("</head>", () => head + "\n</head>"));
