@@ -1,0 +1,48 @@
+// Builds, serves dist/offline, loads once, cuts the network and reloads. Then checks an update replaces the old version cleanly.
+// By default it builds a stand-in game (the stub page); --real builds the actual game.
+const { chromium } = require("playwright"), serve = require("./server.cjs"), path = require("path"), fs = require("fs"), os = require("os"), assert = require("assert");
+const { execFileSync } = require("child_process");
+const ROOT = path.resolve(__dirname, "../.."), REAL = process.argv.includes("--real");
+
+(async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ggp-")), src = path.join(tmp, "src"), dist = path.join(tmp, "dist");
+  if (!REAL) {
+    for (const d of ["js", "css", "data", "vendor", "garage"]) fs.cpSync(path.join(ROOT, d), path.join(src, d), { recursive: true });
+    fs.writeFileSync(path.join(src, "js/stub.js"), fs.readFileSync(path.join(__dirname, "stub.js"), "utf8").replaceAll("../../js/", "./").replaceAll("../../data/", "../data/"));
+    fs.writeFileSync(path.join(src, "index.html"), fs.readFileSync(path.join(__dirname, "stub.html"), "utf8").replace("../../css", "css").replace('src="stub.js"', 'src="js/stub.js"'));
+  }
+  const build = () => execFileSync("node", [path.join(ROOT, "tools/build.mjs"), "--src", REAL ? ROOT : src, "--out", dist], { encoding: "utf8" });
+  console.log(build());
+  assert(!fs.existsSync(path.join(dist, "online/sw.js")) && !fs.existsSync(path.join(dist, "online/manifest.webmanifest")));
+  const server = await serve(path.join(dist, "offline")), browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), errors = [];
+  let page = await ctx.newPage(); page.on("pageerror", e => errors.push(e.message));
+  const started = () => page.waitForFunction(real => real ? window.__game?.mode === "menu" : !!window.T, REAL, { timeout: 90000 });
+  const version = () => page.evaluate(async () => (await caches.keys()).filter(k => k.startsWith("ggp-")));
+  await page.goto(server.url); await started();
+  await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => navigator.serviceWorker.controller);
+  const first = await version(); assert.strictEqual(first.length, 1); console.log("ok  installed " + first);
+  await ctx.setOffline(true); server.close(); await page.reload(); await started(); console.log("ok  starts with no network");
+  await page.screenshot({ path: path.join(__dirname, "shots", REAL ? "16-offline-real.png" : "15-offline-stub.png") });
+  assert(!errors.length, errors.join());
+
+  if (!REAL) {                                                              // update: old version stays until the app is closed
+    await ctx.setOffline(false);
+    fs.appendFileSync(path.join(src, "css/style.css"), "\n:root { --updated: 1; }\n"); build();
+    const port = new URL(server.url).port;
+    const http = require("http"), again = http.createServer((q, r) => { let p = path.join(dist, "offline", q.url.split("?")[0]); if (p.endsWith("/")) p += "index.html";
+      fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); return r.end(); } const ext = path.extname(p); r.writeHead(200, { "content-type": ext === ".js" ? "text/javascript" : ext === ".css" ? "text/css" : ext === ".html" ? "text/html" : "application/octet-stream" }); r.end(d); }); }).listen(+port, "127.0.0.1");
+    const seen = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--updated").trim());
+    await page.reload(); await started();
+    await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
+    await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
+    await page.reload(); await started(); assert.strictEqual(await seen(), ""); console.log("ok  new version waits; open app keeps the old files");
+    await page.close(); await new Promise(r => setTimeout(r, 1500));
+    page = await ctx.newPage(); await page.goto(server.url); await started();
+    await page.waitForFunction(async () => (await caches.keys()).length === 1);
+    assert.strictEqual(await seen(), "1"); const now = await version(); assert(now[0] !== first[0]); console.log("ok  next launch uses the new version and drops the old cache " + now);
+    again.close();
+  }
+  await browser.close(); fs.rmSync(tmp, { recursive: true, force: true });
+  console.log("offline checks passed");
+})().catch(e => { console.error(e.message); process.exit(1); });

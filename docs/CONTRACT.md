@@ -1,0 +1,61 @@
+# Garage Grand Prix: how the pieces connect
+
+A personal arcade racer for iPhone Safari (later a PC version with wheel and pedals). Five cars from the owner's die-cast collection race at Monza.
+Feel target: GTA Online stunt/road races. Strong grip, instant fun, easy handbrake slides, slipstream, contact without spinning out, a chase camera that pulls back with speed. Not a sim, but each car must feel different.
+Plain ES modules in `js/`, no bundler, no npm dependencies, no network use at run time. Global `window.THREE` is three.js r149 (UMD, vendor/three.min.js). Use r149 names (`outputEncoding`, `sRGBEncoding`, `convertSRGBToLinear`).
+Must hold 60 fps on an iPhone: few draw calls (aim under 150), few lights, no per-frame allocation in hot paths, no post-processing.
+Only edit the files you own. If you need something from another piece, code to this contract and say so in your report.
+
+## Axes and units
+Metres, seconds, radians. x east, y up, z south. Heading `h`: forward = (cos h, -sin h) in (x,z), identical to `object.rotation.y = h` for a model facing +x.
+Right of forward = (sin h, cos h). Lateral offset `d` is + to the right. Steering +1 = full RIGHT (so it makes h decrease). Ground is flat, y = 0.
+
+## Track (js/track.js, data/<id>.js, js/tracks.js)
+`js/tracks.js`: `TRACKS` (data, for menus), `getTrack(id)` (geometry, made once and kept). A new circuit = an entry in tools/make-track.mjs, an import in tracks.js, and a scenery theme. `flying` = where a time trial begins, `theme` = scenery, `corner.board` = brake boards.
+`createTrack(monza)` -> T: `n, step(≈2 m), length(5788), x[], z[], h[], curv[] (+left), wR[], wL[] (road half widths), kerbR/L[], runR/L[] (0 grass,1 gravel,2 asphalt), wallR/L[] (barrier distance from centre), line[] (racing line offset), lineCurv[], corners[{name,dir,from,apex,to}]`,
+`T.locate(x,z,hintIndex,out) -> {i,s,d,h,curv,wR,wL}`, `T.at(s,d,out) -> {x,z,h,i,curv,wR,wL}`, `T.surface(i,d) -> "road"|"kerb"|"asphalt"|"grass"|"gravel"`. s = 0 is the start line; cars run toward increasing s (clockwise).
+
+## Input (js/input.js) — everything is a smooth amount, never on/off
+`createInput(el, settings) -> { read(dt, speed) -> controls, setSettings(s), setEnabled(bool), on(name, fn), lastDevice, layout }`
+controls = `{ steer:-1..1, throttle:0..1, brake:0..1, handbrake:0..1, look:-1|0|1 }` (same object reused). look 1 = look back.
+Events: `camera`, `pause`, `reset`. Sources: touch, keyboard (ramped), Gamepad API (sticks/triggers; axis mapping kept in one table so a sim wheel can be added later).
+Touch: one thumb steers. The other has Throttle (outer edge), Brake (inward) and Drift (a bar above both); `steerSide:"right"` mirrors them; automatic throttle drops the Throttle pedal. Pedals are analog and relative: every press, and every swap, starts at zero wherever the thumb lands, and 56 px up from there is full; the zero point follows the thumb past either end. Output is eased at 20 per second both ways. The Drift button is off by default (`driftButton`; the keyboard and gamepad handbrake always work). With it on, Drift starts only once the pedal is full and the thumb is in the bar. A thumb on a pedal stays held, swaps pedals by sliding sideways, and sliding up onto Drift keeps the pedal's last amount. `upgrade(saved)` drops the old automatic-throttle default from settings saved without `controls: 2`.
+`layout` = `{side, lock, brake, drift, throttle|null}` boxes in the game's own coordinates.
+
+## Stage (js/stage.js) — how the game sits on the screen
+`index.html` wraps `#view` and `#ui` in `#game`, sized from `innerWidth/innerHeight`. With a coarse pointer in an upright window `#game` is rotated 90° clockwise (`html.turned`), so it is always landscape on a phone. Imported first by main.js.
+Exports: `turned`, `point(clientX, clientY) -> {x,y}`, `rect(el) -> {left,right,top,bottom,width,height}`, `onTurn(fn)`. Anything that reads pointer positions or element boxes must go through `point`/`rect`.
+CSS rules: no `orientation` or viewport-size media queries and no `vw`/`vh` that assume the window matches the game (ui.js `fit()` sets `land/port/short/w700/h340…h740` classes from the container). Safe areas: use `--sat/--sar/--sab/--sal`, which are remapped when turned. When turned, ui.js scrolls panels and drags the volume slider itself.
+
+## Cars (js/cars.js) — ids: one1, gt3rs, amggt, murcielago, p1gtr
+`export const CARS = [{ id, name, maker, short, year, colour:"#hex", facts:{power_hp, weight_kg, drive, zeroTo100, top_kmh, engine}, bars:{speed, accel, grip, brakes, drift} (0..1, honest), blurb, phys:{...} }]`
+facts are the real researched figures; phys is the tuned game version.
+
+## Race simulation (js/physics.js, js/ai.js, js/race.js) — no three.js, must run in Node
+`createRace({ track, playerId, laps, mode:"race"|"trial", difficulty:0|1|2, assists:{autoThrottle, steerHelp} }) -> race`
+race: `step(dt, controls)` (called at a fixed 1/120), `cars[]`, `player` (a car), `phase: "grid"|"countdown"|"racing"|"finished"`, `countdown` (seconds left, 3..0), `time`, `order[]` (cars in race order), `events[]` (consumer empties it each frame), `resetCar(car)`, `results()` -> [{id, name, position, time, bestLap, gap}].
+events: `{type:"hit",car,force 0..1,x,z,wall:bool} {type:"gear",car,up} {type:"lap",car,lap,time,best:bool} {type:"count",n:3|2|1|0} {type:"finish",car,position} {type:"overtake",car,position} {type:"wrongway",on:bool}`
+car state (plain object, stable shape): `{ id, spec, isPlayer, x, z, h, vx, vz (world), speed (forward m/s, signed), yawRate, steer (-1..1 actual), wheelSteer (radians, + right), wheelSpin (radians, accumulates), throttle, brake, handbrake, gear, rpm (0..1 of redline), slip (0..1, tyres sliding), drifting:bool, draft (0..1), surface, pitch, roll, bump (small body motion, radians/metres), track:{i,s,d}, lap (1-based), lapTime, lastLap, bestLap, position, finished, wrongWay }`
+Pitch +nose up, roll + leans right.
+
+## Cameras (js/camera.js)
+`createCameraRig(camera) -> { mode, modes:["chase","far","driver"], next(), snap(car), update(car, dt, {look, aspect}) , shake(force) }`. "driver" is a view over the bonnet from the driver's eye point; `spec.phys` may supply eye position. Must work in portrait and landscape. The rig needs only a camera object with position/lookAt/fov/updateProjectionMatrix.
+
+## Scenery (js/scenery.js)
+`createScenery(track, {quality:0|1}) -> { group, update(camera, time), sun: DirectionalLight, setLights(n 0..5) (start gantry red lights, 5 = all on, 0 = out), sky, fog }`
+
+## Car models (js/carmodel.js)
+`await loadModels()` then `createCarModel(id, {lod:"hi"|"lo"}) -> { group, length, width, update(car, dt), setLod(lod), setDriverView(bool) , dispose() }`. update() places the car, turns and steers the four wheels, tips the body, lights the brake lights. Original generator: garage/car3d.js (window.Car3D), garage/specs.js, garage/detail3d.js + garage/porsche-911-gt3-rs-2022.js (own copies; the owner's app itself must not change).
+`createShowroom() -> { scene, camera, setCar(id), update(dt, aspect), environment(renderer) }`
+
+## Effects (js/effects.js)
+`createEffects(track) -> { group, update(race, dt, camera), clear() }`: skid marks, tyre smoke, gravel/grass dust, sparks on hits, speed streaks in slipstream. Pooled, no allocation per frame.
+
+## Screens (js/ui.js, css/style.css) and sound (js/audio.js)
+`createUI(root, { cars: CARS, tracks: TRACKS, settings, on }) -> { show("menu"|"race"|"pause"|"results"|"loading", data), frame(race, dt), flash(text, kind), progress(0..1,label), selected }`
+`on = { select(id), start({carId, trackId, mode, laps, difficulty}), pause(), resume(), restart(), quit(), setting(key,value), camera(), reset() }`
+settings = `{ camera, autoThrottle:false, controls:2, steerHelp:true, sound:0..1, units:"km/h"|"mph", steerSide:"left"|"right", quality }` saved in localStorage (try/catch).
+`createAudio() -> { unlock() (call from a tap), frame(race, dt, camMode), ui(name), setVolume(v), suspend(), resume() }`. All sound made in code with WebAudio.
+
+## Shell (js/main.js, index.html) — owned by the orchestrator
+Renderer, loop (fixed 1/120 steps, max 8 per frame), scene switching, wiring. Exposes `window.__game = {race, renderer, ui, ...}` for tests.

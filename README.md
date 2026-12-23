@@ -1,0 +1,29 @@
+# Garage Grand Prix
+
+An arcade racing game for iPhone that works offline. Five cars from a die-cast collection race at Monza and Budapest.
+
+**Play:** https://tvuvb.github.io/garage-grand-prix/
+
+## Put it on your iPhone
+
+1. Open the link above in Safari while you are online.
+2. Tap Share, then Add to Home Screen.
+3. Open the game from the Home Screen once while still online, and wait for the menu.
+
+After that it also starts in airplane mode.
+
+## Work on it
+
+Plain JavaScript modules, no packages to install.
+
+- `node tools/build.mjs` makes `dist/online` and `dist/offline` (the Home Screen version).
+- `node test/sim/run.mjs` checks the driving. The tests in `test/screens` and `test/world` also need Playwright.
+- `docs/CONTRACT.md` explains how the pieces connect.
+- Every push to `main` builds the game and updates the link above.
+
+## Credits
+
+- Track data: [TUMFTM/racetrack-database](https://github.com/TUMFTM/racetrack-database), LGPL-3.0 (`data/LGPL-3.0.txt`), based on data © OpenStreetMap contributors. Converted by `tools/make-track.mjs`. This covers `data/` and `test/sim/circuits/`.
+- 3D library: [three.js](https://github.com/mrdoob/three.js) r149, MIT (`vendor/three.LICENSE`).
+
+A personal, non-commercial project. Car and circuit names belong to their owners, who have no connection with this game.

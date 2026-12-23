@@ -1,0 +1,58 @@
+<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style><canvas id="c"></canvas>
+<script src="../../vendor/three.min.js"></script><script src="../../garage/specs.js"></script><script src="../../garage/car3d.js"></script><script src="../../garage/detail3d.js"></script>
+<script type="module">
+import { getTrack } from "../../js/tracks.js";
+import { createTrack } from "../../js/track.js";
+import { createScenery } from "../../js/scenery.js";
+import { createEffects } from "../../js/effects.js";
+import { loadModels, createCarModel, createShowroom } from "../../js/carmodel.js";
+const THREE = window.THREE, q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, preserveDrawingBuffer: true });
+r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.setSize(innerWidth, innerHeight, false);
+const track = getTrack(new URLSearchParams(location.search).get("track") || "monza");
+await loadModels();
+const scene = new THREE.Scene(), show = createShowroom(); scene.environment = show.environment(r);
+let t = performance.now(); const sc = createScenery(track, { quality: +(q.get("q") ?? 1) }); const buildMs = performance.now() - t;
+scene.add(sc.group); scene.fog = sc.fog;
+const fx = createEffects(track); scene.add(fx.group);
+const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2500);
+const state = (id, s, d, extra) => { const p = track.at(s, d); return Object.assign({ id, x: p.x, z: p.z, h: p.h, vx: 0, vz: 0, speed: 50, steer: 0, wheelSteer: 0, wheelSpin: 0, brake: 0, throttle: 1, handbrake: 0, pitch: 0, roll: 0, bump: 0, slip: 0, drifting: false, draft: 0, surface: "road", isPlayer: true }, extra); };
+const ids = ["one1", "gt3rs", "amggt"], models = ids.map((id, i) => { const m = createCarModel(id, { lod: i ? "lo" : "hi" }); scene.add(m.group); return m; });
+window.api = {
+  buildMs, sc, track,
+  shot(s, o = {}) {
+    const cars = [state("one1", s, o.d || 0, o.car), state("gt3rs", s + 16, 2.6), state("amggt", s + 34, -2.4)];
+    const race = { cars, player: cars[0], events: [], time: 0 };
+    cars.forEach((c, i) => models[i].update(c, 1 / 60));
+    models[0].setDriverView(!!o.driver);
+    const c = cars[0], fwd = [Math.cos(c.h), -Math.sin(c.h)];
+    if (o.driver) { const e = models[0].eye; cam.position.set(c.x + fwd[0] * e.x, e.y, c.z + fwd[1] * e.x); cam.lookAt(c.x + fwd[0] * 30, 0.7, c.z + fwd[1] * 30); cam.fov = 62; }
+    else { const p = track.at(s - (o.back || 6), o.d || 0); cam.position.set(c.x - fwd[0] * (o.back || 6), o.up || 2.2, c.z - fwd[1] * (o.back || 6)); cam.lookAt(c.x + fwd[0] * 8, 1.0, c.z + fwd[1] * 8); cam.fov = 60; }
+    if (o.eye) { cam.position.set(...o.eye); cam.lookAt(...o.at); }
+    cam.updateProjectionMatrix();
+    sc.setLights(o.lights || 0); sc.update(cam, 0); fx.update(race, 1 / 60, cam);
+    r.render(scene, cam);
+    let meshes = 0; sc.group.traverse(m => { if (m.isMesh) meshes++; });
+    return { calls: r.info.render.calls, tris: r.info.render.triangles, meshes };
+  },
+  // only the scenery: hide the cars and effects
+  cost(s) { this.shot(s); models.forEach(m => m.group.visible = false); fx.group.visible = false; r.render(scene, cam); const o = { calls: r.info.render.calls, tris: r.info.render.triangles }; models.forEach(m => m.group.visible = true); fx.group.visible = true; return o; },
+  // drive a drifting car along the road to show marks, smoke, dust, sparks and streaks
+  drive(s0, n, extra) {
+    const c = state("one1", s0, 0, extra), race = { cars: [c], player: c, events: [], time: 0 };
+    models[1].group.visible = models[2].group.visible = false;
+    fx.clear();
+    for (let k = 0; k < n; k++) {
+      const s = s0 + k * 0.5, p = track.at(s, extra.d || 0); c.x = p.x; c.z = p.z; c.h = p.h + (extra.yaw || 0); c.vx = Math.cos(p.h) * 30; c.vz = -Math.sin(p.h) * 30; c.speed = 30;
+      models[0].update(c, 1 / 60);
+      race.events = k === n - 4 && extra.hit ? [{ type: "hit", car: c, force: 0.8, x: c.x + 1, z: c.z, wall: true }] : [];
+      cam.position.set(c.x - Math.cos(p.h) * 9 + Math.sin(p.h) * 3, 3.2, c.z + Math.sin(p.h) * 9 + Math.cos(p.h) * 3); cam.lookAt(c.x, 0.5, c.z); cam.updateProjectionMatrix();
+      fx.update(race, 1 / 60, cam);
+    }
+    sc.update(cam, 0); r.render(scene, cam);
+    models[1].group.visible = models[2].group.visible = true;
+    return { calls: r.info.render.calls, tris: r.info.render.triangles };
+  },
+};
+window.ready = true;
+</script>

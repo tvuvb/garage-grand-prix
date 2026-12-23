@@ -1,0 +1,842 @@
+{
+ "one1": {
+  "name": "Koenigsegg One:1 (2014)",
+  "power_hp": {
+   "value": 1360,
+   "source": "https://www.koenigsegg.com/technical-specifications-one1",
+   "estimate": false,
+   "note": "1 MW at 7500 rpm; 1360 PS = 1341 bhp",
+   "unit": "PS"
+  },
+  "torque_nm": {
+   "value": 1371,
+   "source": "https://www.koenigsegg.com/technical-specifications-one1",
+   "estimate": false,
+   "note": "at 6000 rpm"
+  },
+  "weight_kg": {
+   "value": 1360,
+   "source": "https://www.koenigsegg.com/technical-specifications-one1",
+   "estimate": false,
+   "note": "kerb: 50% fuel, all fluids",
+   "basis": "kerb"
+  },
+  "driven_wheels": {
+   "value": "RWD",
+   "source": null,
+   "estimate": false,
+   "note": "Well-established layout; not stated in the search summaries"
+  },
+  "weight_split_front_rear": {
+   "value": "44/56",
+   "source": "https://www.topspeed.com/cars/koenigsegg/2015-koenigsegg-one-1-ar138734.html",
+   "estimate": false,
+   "note": "Secondary source, launch-era"
+  },
+  "engine": {
+   "value": "mid-mounted 5.0 V8",
+   "source": "https://www.auto-data.net/en/koenigsegg-one1-5.0-v8-1360hp-automatic-25244",
+   "estimate": false,
+   "note": "layout position is background knowledge"
+  },
+  "cylinders": {
+   "value": 8,
+   "source": "https://www.auto-data.net/en/koenigsegg-one1-5.0-v8-1360hp-automatic-25244",
+   "estimate": false,
+   "note": ""
+  },
+  "induction": {
+   "value": "twin-turbo",
+   "source": null,
+   "estimate": false,
+   "note": "Background knowledge, not stated in search summaries"
+  },
+  "gearbox": {
+   "value": "7-speed automated paddle-shift",
+   "source": null,
+   "estimate": false,
+   "note": "Background knowledge, not confirmed this session"
+  },
+  "gears": {
+   "value": 7,
+   "source": null,
+   "estimate": true,
+   "note": "Koenigsegg's 7-speed unit of the Agera family; recalled, unverified"
+  },
+  "accel_0_100_s": {
+   "value": 2.8,
+   "source": null,
+   "estimate": true,
+   "note": "Traction-limited RWD; in line with AWD/RWD hypercars of similar power-to-weight"
+  },
+  "accel_0_200_s": {
+   "value": 6.6,
+   "source": null,
+   "estimate": true,
+   "note": "1 MW/t-class car; a little quicker than the road P1's published ~6.8 s"
+  },
+  "accel_0_300_s": {
+   "value": 11.9,
+   "source": "https://www.ultimatespecs.com/car-specs/Koenigsegg/68525/Koenigsegg-One1-.html",
+   "estimate": false,
+   "note": "Single listing (URL is the most likely of the result set); not official. Consistent with the 17.95 s 0-300-0 record https://www.topgear.com/car-news/supercar/koenigsegg-one1-smashes-0-300kmh-0-record"
+  },
+  "quarter_mile_s": {
+   "value": 9.7,
+   "source": null,
+   "estimate": true,
+   "note": "Interpolated from 0-200 and 0-300"
+  },
+  "top_speed_kmh": {
+   "value": 440,
+   "source": "https://www.koenigsegg.com/technical-specifications-one1",
+   "estimate": false,
+   "note": "Manufacturer speed rating/claim; never independently verified"
+  },
+  "braking_100_0_m": {
+   "value": 28,
+   "source": "https://www.koenigsegg.com/technical-specifications-one1",
+   "estimate": false,
+   "note": "Manufacturer claim; also 400-0 in about 10 s"
+  },
+  "max_lateral_g": {
+   "value": 2.0,
+   "source": "https://koenigsegglondon.com/legacy-models/one1/",
+   "estimate": false,
+   "note": "Koenigsegg dealer page. Observed at Spa: over 1.5-1.7 g https://www.autoblog.com/2015/07/20/koenigsegg-one-1-lap-record-spa-francorchamps-video/"
+  },
+  "downforce": {
+   "value": 610,
+   "source": "https://www.koenigsegg.com/technical-specifications-one1",
+   "estimate": false,
+   "note": "Also 830 kg quoted at 440 km/h",
+   "speed_kmh": 260,
+   "unit": "kg"
+  },
+  "tyre_front": {
+   "value": "265/35 R19",
+   "source": null,
+   "estimate": true,
+   "note": "Results confirm only the 19x9.5 in front wheel; width recalled"
+  },
+  "tyre_rear": {
+   "value": "345/30 R20",
+   "source": "https://autocar.co.uk/node/66902",
+   "estimate": false,
+   "note": "Autocar mention in search summary; 20x12.5 in wheel"
+  },
+  "redline_rpm": {
+   "value": 8250,
+   "source": "https://www.koenigsegg.com/technical-specifications-one1",
+   "estimate": false,
+   "note": "rpm limiter"
+  },
+  "lap_times": {
+   "spa": {
+    "value": "2:32.14",
+    "source": "https://gtspirit.com/2015/07/21/koenigsegg-one1-sets-production-car-lap-record-at-spa/",
+    "estimate": false,
+    "note": "Unofficial, track day; 2:33.26 was the first record lap"
+   },
+   "suzuka": {
+    "value": "2:17.57",
+    "source": "https://paultan.org/2015/05/29/koenigsegg-one1-suzuka/",
+    "estimate": false,
+    "note": "Unofficial, Koenigsegg's own data logging"
+   }
+  },
+  "handling_notes": [
+   {
+    "text": "Struggles for rear traction below about 200 km/h in the wet; grip builds as downforce rises.",
+    "source": "https://autocar.co.uk/node/66902"
+   },
+   {
+    "text": "Can snap into oversteer on a flooded surface, with the engine fighting stability control.",
+    "source": "https://autocar.co.uk/node/66902"
+   },
+   {
+    "text": "Active aero (moving wing and front flaps) gives very high high-speed grip.",
+    "source": "https://whichcar.com.au/features/koenigsegg-one-1"
+   }
+  ]
+ },
+ "gt3rs": {
+  "name": "Porsche 911 GT3 RS (992, 2023)",
+  "power_hp": {
+   "value": 525,
+   "source": "https://porsche.com/pap/models/911/911-gt3-rs",
+   "estimate": false,
+   "note": "386 kW = 518 bhp",
+   "unit": "PS"
+  },
+  "torque_nm": {
+   "value": 465,
+   "source": "https://www.auto-data.net/en/porsche-911-992-gt3-rs-4.0-525hp-pdk-46354",
+   "estimate": false,
+   "note": "Also in Porsche press material"
+  },
+  "weight_kg": {
+   "value": 1450,
+   "source": "https://www.autobild.de/artikel/porsche-911-gt3-rs-2022-preis-motor-992-ps-aerodynamik-drs-marktstart-kaufen-nordschleife-17420329.html",
+   "estimate": false,
+   "note": "DIN kerb; other listings 1454-1525 by equipment",
+   "basis": "kerb"
+  },
+  "driven_wheels": {
+   "value": "RWD",
+   "source": "https://www.auto-data.net/en/porsche-911-992-gt3-rs-4.0-525hp-pdk-46354",
+   "estimate": false,
+   "note": ""
+  },
+  "weight_split_front_rear": {
+   "value": "39/61",
+   "source": null,
+   "estimate": true,
+   "note": "Typical 992 rear-engine GT3 split; no source found"
+  },
+  "engine": {
+   "value": "rear-mounted 4.0 flat-six",
+   "source": "https://www.auto-data.net/en/porsche-911-992-gt3-rs-4.0-525hp-pdk-46354",
+   "estimate": false,
+   "note": ""
+  },
+  "cylinders": {
+   "value": 6,
+   "source": "https://www.auto-data.net/en/porsche-911-992-gt3-rs-4.0-525hp-pdk-46354",
+   "estimate": false,
+   "note": ""
+  },
+  "induction": {
+   "value": "naturally aspirated",
+   "source": "https://newsroom.porsche.com/en/2022/products/porsche-911-gt3-rs-world-premiere-29177.html",
+   "estimate": false,
+   "note": "URL from search; page not openable"
+  },
+  "gearbox": {
+   "value": "PDK dual-clutch",
+   "source": "https://www.auto-data.net/en/porsche-911-992-gt3-rs-4.0-525hp-pdk-46354",
+   "estimate": false,
+   "note": ""
+  },
+  "gears": {
+   "value": 7,
+   "source": "https://www.auto-data.net/en/porsche-911-992-gt3-rs-4.0-525hp-pdk-46354",
+   "estimate": false,
+   "note": ""
+  },
+  "accel_0_100_s": {
+   "value": 3.2,
+   "source": "https://www.autobild.de/artikel/porsche-911-gt3-rs-2022-preis-motor-992-ps-aerodynamik-drs-marktstart-kaufen-nordschleife-17420329.html",
+   "estimate": false,
+   "note": ""
+  },
+  "accel_0_200_s": {
+   "value": 10.6,
+   "source": "https://www.autobild.de/artikel/porsche-911-gt3-rs-2022-preis-motor-992-ps-aerodynamik-drs-marktstart-kaufen-nordschleife-17420329.html",
+   "estimate": false,
+   "note": "Claim 10.6; Auto Motor und Sport table 10.8 https://www.auto-motor-und-sport.de/test/porsche-911-992-gt3-rs-supertest-nordschleife-schnellster-porsche/technische-daten/"
+  },
+  "accel_0_300_s": {
+   "value": null,
+   "source": "https://www.autobild.de/artikel/porsche-911-gt3-rs-2022-preis-motor-992-ps-aerodynamik-drs-marktstart-kaufen-nordschleife-17420329.html",
+   "estimate": false,
+   "note": "Not reachable: top speed is 296 km/h"
+  },
+  "quarter_mile_s": {
+   "value": 10.9,
+   "source": "https://www.stuttcars.com/porsche-911-gt3-rs-992-ultimate-buyers-guide/",
+   "estimate": false,
+   "note": "Car and Driver test as relayed, ~127 mph"
+  },
+  "top_speed_kmh": {
+   "value": 296,
+   "source": "https://www.stuttcars.com/porsche-911-gt3-rs-992-ultimate-buyers-guide/",
+   "estimate": false,
+   "note": "Porsche claim"
+  },
+  "braking_100_0_m": {
+   "value": 28.2,
+   "source": "https://www.auto-motor-und-sport.de/test/porsche-911-992-gt3-rs-supertest-nordschleife-schnellster-porsche/technische-daten/",
+   "estimate": false,
+   "note": "German test data. Table also has a 41.4 m row (conditions unstated); C/D 70-0 mph 133 ft, about 32 m scaled to 100 km/h"
+  },
+  "max_lateral_g": {
+   "value": 1.95,
+   "source": "https://www.auto-motor-und-sport.de/test/porsche-911-992-gt3-rs-supertest-nordschleife-schnellster-porsche/technische-daten/",
+   "estimate": false,
+   "note": "Peak with aero at speed; C/D low-speed skidpad 1.16 g https://www.stuttcars.com/porsche-911-gt3-rs-992-ultimate-buyers-guide/",
+   "skidpad_g": 1.16
+  },
+  "downforce": {
+   "value": 860,
+   "source": "https://newsroom.porsche.com/en/2022/products/porsche-911-gt3-rs-world-premiere-29177.html",
+   "estimate": false,
+   "note": "409 kg at 200 km/h; aero balance about 30/70 front/rear",
+   "speed_kmh": 285,
+   "unit": "kg"
+  },
+  "tyre_front": {
+   "value": "275/35 R20",
+   "source": null,
+   "estimate": true,
+   "note": "Recalled factory fitment, unverified"
+  },
+  "tyre_rear": {
+   "value": "335/30 R21",
+   "source": null,
+   "estimate": true,
+   "note": "Recalled factory fitment, unverified"
+  },
+  "redline_rpm": {
+   "value": 9000,
+   "source": null,
+   "estimate": true,
+   "note": "Confirmed only for the 991 RS; recalled for 992"
+  },
+  "lap_times": {
+   "nurburgring": {
+    "value": "6:49.328",
+    "source": "https://newsroom.porsche.com/en/2022/products/porsche-911-gt3-rs-dream-lap-nuerburgring-nordschleife-30028.html",
+    "estimate": false,
+    "note": "Official, 20.8 km, Cup 2 R, Weissach pack"
+   },
+   "hockenheim_gp": {
+    "value": "1:44.4",
+    "source": "https://wikiwand.com/en/articles/Sport_Auto",
+    "estimate": false,
+    "note": "Sport Auto table (URL most likely of result set)"
+   }
+  },
+  "handling_notes": [
+   {
+    "text": "Rarely understeers; strong front-axle grip, rear a little less tied down.",
+    "source": "https://www.evo.co.uk/porsche/911-gt3-rs/205299/porsche-911-gt3-rs-992-review-the-best-road-and-track-car-money-can-buy"
+   },
+   {
+    "text": "Wing and front flaps act as airbrake, adding stability under heavy braking.",
+    "source": "https://www.pistonheads.com/news/ph-driven/2023-porsche-911-gt3-rs-992--ph-review/46281"
+   },
+   {
+    "text": "Driver-adjustable differential and dampers trade turn-in agility against rear stability.",
+    "source": "https://carmagazine.co.uk/car-reviews/porsche/911-992-gt3-rs"
+   }
+  ]
+ },
+ "amggt": {
+  "name": "Mercedes-AMG GT 63 PRO 4MATIC+ (C192, 2025)",
+  "power_hp": {
+   "value": 612,
+   "source": "https://media.mercedes-benz.ch/download/9dc66b08-35cd-4faf-a259-6857bd1d6855/240711-eng-pi-mercedes-amg-gt63-pro.pdf",
+   "estimate": false,
+   "note": "603 bhp",
+   "unit": "PS"
+  },
+  "torque_nm": {
+   "value": 850,
+   "source": "https://media.mercedes-benz.ch/download/9dc66b08-35cd-4faf-a259-6857bd1d6855/240711-eng-pi-mercedes-amg-gt63-pro.pdf",
+   "estimate": false,
+   "note": ""
+  },
+  "weight_kg": {
+   "value": 1940,
+   "source": "https://www.carexpert.com.au/car-reviews/2026-mercedes-amg-gt63-pro-review-quick-drive",
+   "estimate": false,
+   "note": "Australian reviews 1937; Indonesian spec 1950 https://mercedes-benz.co.id/vehicles/mercedes-benz/mercedes-amg-gt-63-pro-4maticplus/; Car/evo list 1875. 1940 chosen as the cluster of kerb figures (URL most likely of result set)",
+   "basis": "kerb"
+  },
+  "driven_wheels": {
+   "value": "AWD",
+   "source": "https://media.mercedes-benz.ch/download/9dc66b08-35cd-4faf-a259-6857bd1d6855/240711-eng-pi-mercedes-amg-gt63-pro.pdf",
+   "estimate": false,
+   "note": "4MATIC+"
+  },
+  "weight_split_front_rear": {
+   "value": "54/46",
+   "source": null,
+   "estimate": true,
+   "note": "Front-engined AWD V8 coupe; no source found"
+  },
+  "engine": {
+   "value": "front-mid 4.0 V8",
+   "source": "https://media.mercedes-benz.ch/download/9dc66b08-35cd-4faf-a259-6857bd1d6855/240711-eng-pi-mercedes-amg-gt63-pro.pdf",
+   "estimate": false,
+   "note": ""
+  },
+  "cylinders": {
+   "value": 8,
+   "source": "https://media.mercedes-benz.ch/download/9dc66b08-35cd-4faf-a259-6857bd1d6855/240711-eng-pi-mercedes-amg-gt63-pro.pdf",
+   "estimate": false,
+   "note": ""
+  },
+  "induction": {
+   "value": "twin-turbo",
+   "source": "https://media.mercedes-benz.ch/download/9dc66b08-35cd-4faf-a259-6857bd1d6855/240711-eng-pi-mercedes-amg-gt63-pro.pdf",
+   "estimate": false,
+   "note": ""
+  },
+  "gearbox": {
+   "value": "AMG Speedshift MCT 9G (wet-clutch automatic)",
+   "source": "https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/mercedes-benz/amg-gt/192/341745/",
+   "estimate": false,
+   "note": ""
+  },
+  "gears": {
+   "value": 9,
+   "source": "https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/mercedes-benz/amg-gt/192/341745/",
+   "estimate": false,
+   "note": ""
+  },
+  "accel_0_100_s": {
+   "value": 3.2,
+   "source": "https://mercedes-benz.co.id/vehicles/mercedes-benz/mercedes-amg-gt-63-pro-4maticplus/",
+   "estimate": false,
+   "note": ""
+  },
+  "accel_0_200_s": {
+   "value": 10.9,
+   "source": "https://customerracing.mercedes-amg.com/en/gt-coupe-63-pro",
+   "estimate": false,
+   "note": ""
+  },
+  "accel_0_300_s": {
+   "value": 36,
+   "source": null,
+   "estimate": true,
+   "note": "Top speed only 317 km/h, so the last 100 km/h is very slow"
+  },
+  "quarter_mile_s": {
+   "value": 10.8,
+   "source": "https://www.facebook.com/caranddriver/videos/with-603-horsepower-and-627-pound-feet-of-torque-plus-all-wheel-drive-the-merced/5014682855427813/",
+   "estimate": false,
+   "note": "C/D social post, 128 mph; a database says 11.5"
+  },
+  "top_speed_kmh": {
+   "value": 317,
+   "source": "https://customerracing.mercedes-amg.com/en/gt-coupe-63-pro",
+   "estimate": false,
+   "note": ""
+  },
+  "braking_100_0_m": {
+   "value": 32,
+   "source": null,
+   "estimate": true,
+   "note": "RaceBox 200-0 of 114 m https://fastestlaps.com/models/mercedes-benz-amg-gt63-pro suggests about 30; allowance for mass"
+  },
+  "max_lateral_g": {
+   "value": 1.2,
+   "source": null,
+   "estimate": true,
+   "note": "Heavy road coupe on Cup 2 R tyres; below GT3 RS"
+  },
+  "downforce": {
+   "value": 100,
+   "source": null,
+   "estimate": true,
+   "note": "Mercedes states about 30 kg less front lift; Road & Track about 15 kg more rear than GT 63; no total published",
+   "speed_kmh": 250,
+   "unit": "kg"
+  },
+  "tyre_front": {
+   "value": "295/30 R21",
+   "source": "https://www.carexpert.com.au/car-reviews/2026-mercedes-amg-gt63-pro-review-quick-drive",
+   "estimate": false,
+   "note": "Cup 2 R option (URL most likely of result set)"
+  },
+  "tyre_rear": {
+   "value": "305/30 R21",
+   "source": "https://www.carexpert.com.au/car-reviews/2026-mercedes-amg-gt63-pro-review-quick-drive",
+   "estimate": false,
+   "note": "Cup 2 R option (URL most likely of result set)"
+  },
+  "redline_rpm": {
+   "value": 7000,
+   "source": null,
+   "estimate": true,
+   "note": "Typical M177 limit; no source found"
+  },
+  "lap_times": {
+   "nurburgring": {
+    "value": "7:14.74",
+    "source": "https://www.auto-motor-und-sport.de/test/mercedes-amg-gt-63-pro-4matic-im-test-wo-der-amg-mythos-an-grenzen-stoesst/",
+    "estimate": false,
+    "note": "Sport auto test lap, 20.6 km; not comparable exactly with Porsche's 20.8 km figure"
+   }
+  },
+  "handling_notes": [
+   {
+    "text": "Understeers if corner entry speed is too high.",
+    "source": "https://www.evo.co.uk/mercedes/amg-gt/207283/mercedes-amg-gt63-pro-2025-review-a-four-seat-porsche-911-gt3-rival"
+   },
+   {
+    "text": "Tyres fade on a second hard lap while the chassis stays composed.",
+    "source": "https://www.carexpert.com.au/car-reviews/2026-mercedes-amg-gt63-pro-review-quick-drive"
+   },
+   {
+    "text": "Front tyres and rear-axle steering let you carry speed into the apex.",
+    "source": "https://www.carmagazine.co.uk/car-reviews/mercedes-benz/amg-gt-63-pro/"
+   }
+  ]
+ },
+ "murcielago": {
+  "name": "Lamborghini Murcielago LP 670-4 SuperVeloce (2009)",
+  "power_hp": {
+   "value": 670,
+   "source": "https://www.promotor.ro/?p=3711918",
+   "estimate": false,
+   "note": "661 bhp at 8000 rpm",
+   "unit": "PS"
+  },
+  "torque_nm": {
+   "value": 660,
+   "source": "https://www.promotor.ro/?p=3711918",
+   "estimate": false,
+   "note": "at 6500 rpm"
+  },
+  "weight_kg": {
+   "value": 1659,
+   "source": "https://fastestlaps.com/tests/46zl9pjeaplc",
+   "estimate": false,
+   "note": "Test-page kerb figure; factory dry weight 1565 kg https://www.conceptcarz.com/s19260/lamborghini-murcielago-lp-670-4-superveloce.aspx",
+   "basis": "kerb",
+   "dry_kg": 1565
+  },
+  "driven_wheels": {
+   "value": "AWD",
+   "source": "https://www.whichcar.com.au/reviews/launched-lambo-murcielago-lp670-4-sv",
+   "estimate": false,
+   "note": "Rear-biased (URL most likely of result set)"
+  },
+  "weight_split_front_rear": {
+   "value": "43/57",
+   "source": null,
+   "estimate": true,
+   "note": "Mid-rear V12; no source found"
+  },
+  "engine": {
+   "value": "mid-mounted 6.5 V12",
+   "source": "https://www.promotor.ro/?p=3711918",
+   "estimate": false,
+   "note": ""
+  },
+  "cylinders": {
+   "value": 12,
+   "source": "https://www.promotor.ro/?p=3711918",
+   "estimate": false,
+   "note": ""
+  },
+  "induction": {
+   "value": "naturally aspirated",
+   "source": null,
+   "estimate": false,
+   "note": "Background knowledge"
+  },
+  "gearbox": {
+   "value": "6-speed e-gear automated manual",
+   "source": null,
+   "estimate": true,
+   "note": "Recalled, unverified"
+  },
+  "gears": {
+   "value": 6,
+   "source": null,
+   "estimate": true,
+   "note": "Recalled, unverified"
+  },
+  "accel_0_100_s": {
+   "value": 3.2,
+   "source": "https://lamborghini.com/en-en/history/murcielago-lp-670-superveloce",
+   "estimate": false,
+   "note": "German database says 3.4"
+  },
+  "accel_0_200_s": {
+   "value": 9.9,
+   "source": "https://fastestlaps.com/models/lamborghini-murcielago-lp-670-4-sv",
+   "estimate": false,
+   "note": "Tested figure; spec listing says 10.8 https://www.lambocars.com/murcielago-lp670-4-superveloce-specs-performance/ . 9.9 pairs with 29.7 to 300"
+  },
+  "accel_0_300_s": {
+   "value": 29.7,
+   "source": "https://fastestlaps.com/models/lamborghini-murcielago-lp-670-4-sv",
+   "estimate": false,
+   "note": "Listing alternative 30.8"
+  },
+  "quarter_mile_s": {
+   "value": 11.0,
+   "source": null,
+   "estimate": true,
+   "note": "Between 0-200 of 9.9 s and similar AWD supercars"
+  },
+  "top_speed_kmh": {
+   "value": 342,
+   "source": "https://lamborghini.com/en-en/history/murcielago-lp-670-superveloce",
+   "estimate": false,
+   "note": "Some outlets quote 337 with the large wing"
+  },
+  "braking_100_0_m": {
+   "value": 33,
+   "source": null,
+   "estimate": true,
+   "note": "FastestLaps LP670-4 entries of 30 m from 60 mph and 87 m from 100 mph imply 32-34 m"
+  },
+  "max_lateral_g": {
+   "value": 1.15,
+   "source": null,
+   "estimate": true,
+   "note": "2009 road tyres, modest aero"
+  },
+  "downforce": {
+   "value": 150,
+   "source": null,
+   "estimate": true,
+   "note": "Large fixed wing, but no figure published",
+   "speed_kmh": 300,
+   "unit": "kg"
+  },
+  "tyre_front": {
+   "value": "245/35 R18",
+   "source": null,
+   "estimate": true,
+   "note": "Recalled fitment, unverified"
+  },
+  "tyre_rear": {
+   "value": "335/30 R18",
+   "source": null,
+   "estimate": true,
+   "note": "Recalled fitment, unverified"
+  },
+  "redline_rpm": {
+   "value": 8000,
+   "source": null,
+   "estimate": true,
+   "note": "Power peak is at 8000 rpm"
+  },
+  "lap_times": {
+   "nurburgring": {
+    "value": "7:42",
+    "source": "https://fastestlaps.com/tests/46zl9pjeaplc",
+    "estimate": false,
+    "note": "Sport Auto, 2010, single flying lap"
+   }
+  },
+  "handling_notes": [
+   {
+    "text": "Lighter than the standard car: turns in better and understeers less.",
+    "source": "https://carmagazine.co.uk/car-reviews/lamborghini/lamborghini-murcielago-lp670-4-sv-2009-review"
+   },
+   {
+    "text": "Set up so grip is lost at the front first; the V12 still dominates the weight balance.",
+    "source": "https://www.motorsportmagazine.com/archive/article/november-2009/82/one-final-hurrah/"
+   },
+   {
+    "text": "Big fixed wing keeps the rear planted; very stiff ride.",
+    "source": "https://www.whichcar.com.au/reviews/launched-lambo-murcielago-lp670-4-sv"
+   }
+  ]
+ },
+ "p1gtr": {
+  "name": "McLaren P1 GTR (2015, track only)",
+  "power_hp": {
+   "value": 1000,
+   "source": "https://cars.mclaren.com/ultimate-series/p1-gtr",
+   "estimate": false,
+   "note": "986 bhp; 800 PS V8 + 200 PS electric",
+   "unit": "PS"
+  },
+  "torque_nm": {
+   "value": 1000,
+   "source": null,
+   "estimate": true,
+   "note": "Road P1 is 900 Nm (recalled); a P1 LM spec lists 1050"
+  },
+  "weight_kg": {
+   "value": 1440,
+   "source": "https://www.encycarpedia.com/mclaren/15-p1-gtr-coupe",
+   "estimate": false,
+   "note": "Kerb. Carsales 1490 https://www.carsales.com.au/editorial/details/mclaren-p1-gtr-full-details-49323; evo 1345 dry https://www.evo.co.uk/mclaren/p1/15310/mclaren-p1-gtr-preview-new-walk-around-video",
+   "basis": "kerb"
+  },
+  "driven_wheels": {
+   "value": "RWD",
+   "source": null,
+   "estimate": false,
+   "note": "Background knowledge"
+  },
+  "weight_split_front_rear": {
+   "value": "42/58",
+   "source": null,
+   "estimate": true,
+   "note": "Mid-engine with battery behind cabin; no source found"
+  },
+  "engine": {
+   "value": "mid-mounted 3.8 V8 + electric motor",
+   "source": "https://www.autobild.de/artikel/mclaren-p1-gtr-autosalon-genf-2015-5232996.html",
+   "estimate": false,
+   "note": ""
+  },
+  "cylinders": {
+   "value": 8,
+   "source": "https://cars.mclaren.com/ultimate-series/p1-gtr",
+   "estimate": false,
+   "note": ""
+  },
+  "induction": {
+   "value": "twin-turbo (hybrid)",
+   "source": "https://www.autobild.de/artikel/mclaren-p1-gtr-autosalon-genf-2015-5232996.html",
+   "estimate": false,
+   "note": ""
+  },
+  "gearbox": {
+   "value": "7-speed dual-clutch",
+   "source": null,
+   "estimate": true,
+   "note": "Road P1 / P1 LM gearbox"
+  },
+  "gears": {
+   "value": 7,
+   "source": null,
+   "estimate": true,
+   "note": "Road P1 / P1 LM gearbox"
+  },
+  "accel_0_100_s": {
+   "value": 2.7,
+   "source": "https://www.encycarpedia.com/mclaren/15-p1-gtr-coupe",
+   "estimate": false,
+   "note": "Joinsteer says 2.4"
+  },
+  "accel_0_200_s": {
+   "value": 6.5,
+   "source": null,
+   "estimate": true,
+   "note": "Slightly under road P1 (6.8 recalled); a 9.0 s database figure is implausible"
+  },
+  "accel_0_300_s": {
+   "value": 15.5,
+   "source": null,
+   "estimate": true,
+   "note": "Road P1 about 16.5; more power, less weight, more drag"
+  },
+  "quarter_mile_s": {
+   "value": 9.8,
+   "source": null,
+   "estimate": true,
+   "note": "From 0-200 estimate"
+  },
+  "top_speed_kmh": {
+   "value": 362,
+   "source": "https://luxurypulse.com/sales/show/5695-mclaren-p1-gtr",
+   "estimate": false,
+   "note": "Dealer listing; others say 345 or 377"
+  },
+  "braking_100_0_m": {
+   "value": 27,
+   "source": null,
+   "estimate": true,
+   "note": "Slicks and large downforce; no test found"
+  },
+  "max_lateral_g": {
+   "value": 2.4,
+   "source": "https://www.topgear.com/car-news/big-reads/thrashing-a-986bhp-mclaren-p1-gtr-against-a-helicopter",
+   "estimate": false,
+   "note": "Peak side loading reported; a game wiki says 1.6"
+  },
+  "downforce": {
+   "value": 660,
+   "source": "https://www.carsales.com.au/editorial/details/mclaren-p1-gtr-full-details-49323",
+   "estimate": false,
+   "note": "at 150 mph (URL most likely of result set)",
+   "speed_kmh": 241,
+   "unit": "kg"
+  },
+  "tyre_front": {
+   "value": "305/30 R19 slick",
+   "source": null,
+   "estimate": true,
+   "note": "Recalled; Pirelli slicks confirmed by Motor Sport"
+  },
+  "tyre_rear": {
+   "value": "345/30 R19 slick",
+   "source": null,
+   "estimate": true,
+   "note": "Recalled; Pirelli slicks confirmed by Motor Sport"
+  },
+  "redline_rpm": {
+   "value": 8100,
+   "source": null,
+   "estimate": true,
+   "note": "Road P1 V8 limit, recalled"
+  },
+  "lap_times": {
+   "anglesey": {
+    "value": "1:08.7",
+    "source": "https://evo.co.uk/mercedes/glc/p1-gtr-review",
+    "estimate": false,
+    "note": "evo"
+   },
+   "spa": {
+    "value": "2:17.0",
+    "source": "https://www.lapmeta.com/en/model/932",
+    "estimate": false,
+    "note": "Unverified user database"
+   },
+   "nurburgring_p1lm": {
+    "value": "6:43.22",
+    "source": "https://www.motor1.com/news/146750/mclaren-p1-lm-record-nurburgring-lap/",
+    "estimate": false,
+    "note": "P1 LM, a road-converted GTR, not the GTR itself"
+   }
+  },
+  "handling_notes": [
+   {
+    "text": "Does not slide or push wide like the road P1; excellent steering feel.",
+    "source": "https://autocar.co.uk/car-review/mclaren/p1-gtr"
+   },
+   {
+    "text": "Slicks plus downforce make braking from very high speed its most striking trait.",
+    "source": "https://www.motorsportmagazine.com/articles/road-cars/driving-mclaren-p1-gtr/"
+   },
+   {
+    "text": "Huge grip is what lets drivers use the power.",
+    "source": "https://www.topgear.com/car-news/big-reads/thrashing-a-986bhp-mclaren-p1-gtr-against-a-helicopter"
+   }
+  ]
+ },
+ "one1_livery": {
+  "reference_car": "chassis #7106, Geneva 2014 launch car",
+  "body": {
+   "text": "Gloss silver-grey paint (registry says 'gloss silver'; model makers call it Moon Grey)",
+   "source": "https://www.eggregistry.com/registry/master-list/one1/7106"
+  },
+  "exposed_carbon": {
+   "text": "Clear-coated carbon: centre of front bonnet, roof, side air intakes, engine cover, rear panel",
+   "source": "https://www.eggregistry.com/registry/master-list/one1/7106"
+  },
+  "accent": {
+   "text": "Orange stripes on the sides and rear; orange brake calipers. (Another source describes China Pink accents, apparently a different car)",
+   "source": "https://www.eggregistry.com/registry/master-list/one1/7106",
+   "other": "https://www.ultimatecarpage.com/chassis/4946/Koenigsegg-One1-7108.html"
+  },
+  "wheels": {
+   "text": "Clear (exposed, dark) carbon Aircore wheels",
+   "source": "https://www.eggregistry.com/registry/master-list/one1/7106"
+  },
+  "wing": {
+   "text": "Large clear-carbon active rear wing",
+   "source": "https://www.eggregistry.com/registry/master-list/one1/7106"
+  },
+  "wing_shape_detail": {
+   "text": "Full-width wing hung from above on two swan-neck struts, with end plates",
+   "source": null,
+   "estimate": true,
+   "note": "From memory of photos; confirm against a photo"
+  },
+  "model_reference": {
+   "text": "AUTOart 1:18 79017 'Moon Grey / Carbon / Orange accents'",
+   "source": "https://www.ebay.com/p/13023027992"
+  },
+  "hot_wheels_grey": {
+   "text": "No Hot Wheels One:1 casting in grey found; do not rely on one existing",
+   "source": null,
+   "estimate": false
+  }
+ }
+}

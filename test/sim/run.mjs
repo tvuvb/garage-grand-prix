@@ -1,0 +1,136 @@
+// All driving checks with pass/fail: node test/sim/run.mjs   (about half a minute)
+import { track as T, CARS, DT, straight, braking, cornering, slideTest, onPad, drive, pad } from "./bench.mjs";
+import { lapTimes } from "./circuits.mjs";
+import { solo } from "./solo.mjs";
+import { runRace } from "./races.mjs";
+import { phoneBot } from "./bot.mjs";
+import { createRace, prng } from "../../js/race.js";
+import { createCameraRig } from "../../js/camera.js";
+let bad = 0; const ok = (name, pass, info = "") => { if (!pass) bad++; console.log(`${pass ? "ok  " : "FAIL"} ${name}${info ? "  " + info : ""}`); };
+const f1 = v => v.toFixed(1), spec = id => CARS.find(c => c.id === id), by = fn => Object.fromEntries(CARS.map(c => [c.id, fn(c)]));
+
+// ── car figures keep the real order where it matters ──
+const S = by(straight), B = by(c => braking(c, 100)), C = by(c => cornering(c, 150).g);
+ok("top speed order One:1 > P1 > SV > AMG > GT3 RS", S.one1.top > S.p1gtr.top && S.p1gtr.top > S.murcielago.top && S.murcielago.top > S.amggt.top && S.amggt.top > S.gt3rs.top, CARS.map(c => f1(S[c.id].top)).join(" "));
+ok("GT3 RS brakes shortest, SV longest", Math.min(...Object.values(B)) === B.gt3rs && Math.max(B.gt3rs, B.p1gtr, B.amggt) < B.murcielago, CARS.map(c => f1(B[c.id])).join(" "));
+ok("GT3 RS then P1 corner best", C.gt3rs > C.p1gtr && C.p1gtr > Math.max(C.one1, C.amggt, C.murcielago), CARS.map(c => C[c.id].toFixed(2)).join(" "));
+// ── slides ──
+for (const c of CARS) { const s = slideTest(c); ok(`${c.id} handbrake slide holds 2 s and recovers`, s.max > 15 && s.max < 60 && s.held > 1.6 && s.tRec > 0 && s.tRec < 1.6 && s.peakAfter < 6, `max ${f1(s.max)}° held ${f1(s.held)} s, ${f1(s.vEnd)} km/h after, straight in ${f1(s.tRec)} s`); }
+for (const c of CARS) {                      // quick full left-right thumb flicks at 200 km/h must not spin the car
+  const car = onPad(c, 55), raw = { steer: 0, throttle: 0, brake: 0, handbrake: 0 }; let worst = 0;
+  for (let t = 0; t < 6; t += DT) { raw.steer = t < 4 ? (Math.floor(t / .45) % 2 ? -1 : 1) : 0; raw.brake = t > 2 && t < 2.6 ? 1 : 0; drive(car, raw, { auto: true }); worst = Math.max(worst, Math.abs(car.sim.side / Math.max(car.speed, 1))); }
+  ok(`${c.id} survives full thumb flicks + brake at 200`, worst < .4 && Math.abs(car.yawRate) < .1, `largest slide ${f1(worst * 57.3)}°`);
+}
+for (const c of CARS) {                      // without the steering help the car must still be a car
+  const car = onPad(c, 40), raw = { steer: .5, throttle: .3, brake: 0, handbrake: 0 }; for (let t = 0; t < 3; t += DT) drive(car, raw, { help: false });
+  ok(`${c.id} corners with every aid off`, Number.isFinite(car.x) && Math.abs(car.yawRate) > .2, `${f1(Math.abs(car.sim.side / car.speed) * 57.3)}° drift`);
+}
+
+// distance of a point to the inside of the barrier beside it (negative = outside)
+function wallRoom(c) {
+  const n = T.n, i0 = c.track.i, right = c.track.d > 0, W = right ? T.wallR : T.wallL, sd = right ? 1 : -1; let best = 1e9;
+  const P = i => { const j = (i + n) % n; return [T.x[j] + Math.sin(T.h[j]) * W[j] * sd, T.z[j] + Math.cos(T.h[j]) * W[j] * sd]; };
+  for (let q = -14; q < 14; q++) { const [ax, az] = P(i0 + q), [bx, bz] = P(i0 + q + 1), dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(ax + dx * u - c.x, az + dz * u - c.z)); }
+  return Math.abs(c.track.d) > W[i0] ? -best : best;
+}
+// ── off the road ──
+for (const kind of ["grass", "gravel"]) {
+  const soft = { ...pad, surface: () => kind }; let out = 0, slow = 99, top = 0;
+  for (const c of CARS) { const a = onPad(c, 0), b = onPad(c, 60); let t10 = 0; for (let t = 0; t < 20; t += DT) { drive(a, { throttle: 1 }, { T: soft }); if (!t10 && a.speed > 8) t10 = t; if (t < 3) drive(b, { throttle: 1 }, { T: soft }); } out = Math.max(out, t10 || 99); slow = Math.min(slow, 60 - b.speed); top = Math.max(top, a.speed); }
+  ok(`${kind} slows cars but lets them out`, out < 5 && top < (kind === "grass" ? 62 : 40) && (kind === "grass" || slow > 15), `0-30 km/h in at most ${f1(out)} s, flat-out speed at most ${f1(top * 3.6)} km/h, 216 km/h drops by at least ${f1(slow * 3.6)} in 3 s`);
+}
+{ // slipstream and reverse
+  const c = onPad(spec("gt3rs"), 70), d = onPad(spec("gt3rs"), 70); for (let t = 0; t < 8; t += DT) { c.draft = 1; drive(c, { throttle: 1 }); drive(d, { throttle: 1 }); } ok("the tow is clear", c.speed - d.speed > 3 && c.speed - d.speed < 12, `+${f1((c.speed - d.speed) * 3.6)} km/h after 8 s, ${f1(c.x - d.x)} m gained`);
+  const r = onPad(spec("amggt"), 3); for (let t = 0; t < 3; t += DT) drive(r, { brake: 1 }, { auto: true }); const v = r.speed; for (let t = 0; t < 2; t += DT) drive(r, {}, { auto: true }); ok("holding the brake reverses, letting go drives on", v < -3 && r.speed > 2, `${f1(v)} then ${f1(r.speed)} m/s`);
+}
+// ── walls: many angles, speeds and places ──
+{
+  let n = 0, pinned = 0, through = 0, nan = 0, worst = 99, keep = 0, shallow = 0; const race = createRace({ track: T, playerId: "one1", mode: "trial", laps: 99, seed: 1 }), c = race.player;
+  for (const dt of [1 / 120, 1 / 60]) for (const id of ["one1", "amggt"]) for (const v of [8, 30, 60, 120]) for (const deg of [4, 12, 25, 45, 70, 90, 150]) for (const s of [300, 640, 690, 1100, 1900, 2260, 3750, 4900]) for (const side of [-1, 1]) {
+    c.spec = spec(id); T.at(s, 0, c.track); const h = c.track.h - side * deg / 57.3; c.x = c.track.x; c.z = c.track.z; c.h = h; c.vx = Math.cos(h) * v; c.vz = -Math.sin(h) * v; c.speed = v; c.yawRate = 0; c.sim.side = 0; c.sim.slide = 0; c.sim.reverse = false; c.gear = 3; T.locate(c.x, c.z, null, c.track);
+    const s0 = c.track.s; let hit = 0, wait = 0, before = v; n++;
+    for (let t = 0; t < 7; t += dt) {
+      race.step(dt, { steer: t < 1.5 ? 0 : Math.max(-1, Math.min(1, Math.asin(Math.sin(c.h - c.track.h)) * 2)), throttle: 0, brake: 0, handbrake: 0 });
+      if (!Number.isFinite(c.x + c.vx + c.h)) nan++; { const w = wallRoom(c); if (w < worst) { worst = w; if (process.env.V) console.log("room", w.toFixed(2), id, s, side, v, deg, dt, "t", t.toFixed(3), "at", c.track.s.toFixed(1), c.track.d.toFixed(1), "h", ((c.h - c.track.h) * 57).toFixed(0)); } }
+      if (race.events.length) { if (!hit && t < 1.6 && s === 300 && deg <= 12 && v >= 30) hit = before; race.events.length = 0; } if (hit && ++wait === Math.round(.3 / dt)) { keep += c.speed / hit; shallow++; }
+      before = c.speed;
+    }
+    let ds = Math.abs(c.track.s - s0); ds = Math.min(ds, T.length - ds); if (ds < 12 && Math.hypot(c.vx, c.vz) < 3) { pinned++; if (process.env.V) console.log("pinned", id, s, side, v, deg, dt); }
+  }
+  ok(`${n} wall hits: nothing passes through`, worst > .8 && !nan, `closest centre to the wall ${f1(worst)} m, NaN ${nan}`); ok("no car stays pinned with automatic throttle", pinned === 0, `${pinned} pinned`); ok("scrapes keep their speed", keep / shallow > .85, `${(keep / shallow * 100).toFixed(0)} % left after a shallow hit`);
+}
+// ── pile-up: five cars dropped on one spot, and rammed at speed ──
+{
+  let deep = 0, spin = 0, nan = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const r = createRace({ track: T, playerId: "gt3rs", seed, laps: 9 }), rnd = prng(seed); while (r.phase !== "racing") r.step(DT);
+    r.cars.forEach((c, i) => { const p = T.at(1500 + i * 3 + rnd() * 2, (rnd() - .5) * 4); c.x = p.x; c.z = p.z; c.h = p.h + (rnd() - .5) * (seed % 3); const v = rnd() * 60; c.vx = Math.cos(c.h) * v; c.vz = -Math.sin(c.h) * v; c.speed = v; T.locate(c.x, c.z, null, c.track); c.sim.lastS = c.track.s; });
+    for (let t = 0; t < 12; t += DT) { r.step(DT, {}); r.events.length = 0; for (const c of r.cars) { if (!Number.isFinite(c.x + c.h)) nan++; spin = Math.max(spin, Math.abs(c.yawRate)); }
+      if (t > 3) for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) deep = Math.max(deep, 1.6 - Math.hypot(r.cars[i].x - r.cars[j].x, r.cars[i].z - r.cars[j].z)); }
+  }
+  ok("pile-ups untangle", nan === 0 && deep < .1 && spin < 6, `overlap ${f1(Math.max(deep, 0))} m, fastest spin ${f1(spin)} rad/s`);
+}
+// ── solo laps ──
+{ const r = by(c => solo(c.id, .95, 1)), t = CARS.map(c => r[c.id].times[0]); ok("clean AI laps, no walls", CARS.every(c => r[c.id].off < .5 && !r[c.id].hits)); const b = lapTimes("Budapest"), M = Object.fromEntries(CARS.map((c, i) => [c.id, t[i]])), show = r => CARS.map(c => `${c.id} ${f1(r[c.id])}`).join(" ");
+  ok("Monza suits power: One:1, P1 GTR, GT3 RS, then the other two", M.one1 < M.p1gtr && M.p1gtr < M.gt3rs && M.gt3rs < Math.min(M.murcielago, M.amggt), show(M));
+  ok("twisty Budapest suits the GT3 RS", CARS.every(c => c.id === "gt3rs" || b[c.id].lap > b.gt3rs.lap), show(Object.fromEntries(CARS.map(c => [c.id, b[c.id].lap])))); }
+{ // rivals at Fair, with the slowest car as the player: the favourite of each circuit wins most often, but not always
+  const wins = track => { const w = {}; for (let seed = 1; seed <= 16; seed++) { const id = runRace({ playerId: "amggt", difficulty: 1, seed, laps: 3, track }).real.find(r => r.id !== "amggt").id; w[id] = (w[id] || 0) + 1; } return w; };
+  const m = wins("monza"), b = wins("budapest"), top = (w, id) => w[id] >= 8 && w[id] < 16 && Object.values(w).every(v => v <= w[id]);
+  ok("races follow the circuit: One:1 at Monza, GT3 RS at Budapest", top(m, "one1") && top(b, "gt3rs"), JSON.stringify([m, b])); }
+// ── laps, wrong way, jump start, reset ──
+{
+  const r = createRace({ track: T, playerId: "p1gtr", laps: 2, seed: 3 }), p = r.player, z = p.x; for (let t = 0; t < 3; t += DT) r.step(DT, { throttle: 1, steer: 1 }); ok("no jump start", p.x === z && r.phase === "countdown"); while (r.phase !== "racing") r.step(DT, {});
+  r.cars.filter(c => c !== p).forEach((c, i) => { T.at(2700 + i * 40, 0, c.track); c.x = c.track.x; c.z = c.track.z; c.h = c.track.h; T.locate(c.x, c.z, null, c.track); });   // rivals out of the way
+  const put = (s, dir, v) => { T.at(s, 0, p.track); p.x = p.track.x; p.z = p.track.z; p.h = p.track.h + (dir < 0 ? Math.PI : 0); p.vx = Math.cos(p.h) * v; p.vz = -Math.sin(p.h) * v; p.speed = v; p.yawRate = 0; T.locate(p.x, p.z, null, p.track); }, ev = [];
+  const run = sec => { for (let t = 0; t < sec; t += DT) { r.step(DT, {}); ev.push(...r.events); r.events.length = 0; } };
+  put(T.length - 5, 1, 40); run(1); const s1 = p.sim.dist > 0; put(30, -1, 40); run(1.5); const wrong = p.wrongWay, back = p.sim.dist < 0; put(T.length - 40, 1, 40); run(1.5); ok("crossing back and forth counts no lap", s1 && back && p.lap === 1 && !ev.some(e => e.type === "lap" && e.car === p)); ok("wrong way seen and cleared", wrong && !p.wrongWay && ev.filter(e => e.type === "wrongway").length === 2);
+  p.h += 2; p.vx = p.vz = 0; r.resetCar(p); ok("reset puts the car on the road, facing forward", Math.abs(p.track.d) < 6 && Math.abs(p.h - p.track.h) < .1);
+}
+// ── trial ──
+{ const r = createRace({ track: T, playerId: "gt3rs", mode: "trial", laps: 2, seed: 1 }), bot = phoneBot(T, prng(5)), laps = []; for (let t = 0; t < 260 && r.phase !== "finished"; t += DT) { r.step(DT, bot(r.player, DT)); for (const e of r.events) if (e.type === "lap") laps.push(e.time); r.events.length = 0; } ok("trial: flying start, two timed laps, alone", r.cars.length === 1 && laps.length === 2 && r.phase === "finished", laps.map(f1).join(" ")); }
+// ── cutting the chicanes flat out must not pay ──
+{ const r = createRace({ track: T, playerId: "one1", mode: "trial", laps: 2, seed: 1 }), c = r.player, p = {}; let t1 = 0, t0 = 0; for (let t = 0; t < 60 && !t1; t += DT) { const u = Math.max(c.speed, 5), s = c.track.s; T.at(s > 560 && s < 720 ? 740 : s + 8 + u * .5, 0, p); const a = Math.atan2(-c.vz, c.vx) + Math.atan2(p.z - c.z, p.x - c.x); r.step(DT, { steer: Math.max(-1, Math.min(1, Math.atan2(Math.sin(a), Math.cos(a)) * 6)), brake: s > 520 && s < 600 && u > 45 ? 1 : 0 }); if (r.time > 1 && !t0 && s > 400 && s < 420) t0 = r.time; if (t0 && s > 900 && s < 920) t1 = r.time; }
+  const q = createRace({ track: T, playerId: "one1", mode: "trial", laps: 2, seed: 1 }); q.player.finished = true; q.drivers[0].level = { pace: .95, throttle: 1, err: 0, spread: 0 }; let a0 = 0, a1 = 0; for (let t = 0; t < 60 && !a1; t += DT) { q.step(DT); const s = q.player.track.s; if (q.time > 1 && !a0 && s > 400 && s < 420) a0 = q.time; if (a0 && s > 900 && s < 920) a1 = q.time; }
+  ok("straight-lining the first chicane is no faster", !t1 || t1 - t0 > a1 - a0, `cut ${t1 ? f1(t1 - t0) : "stuck"} s, driven ${f1(a1 - a0)} s`); }
+// ── races ──
+{
+  const pos = [[], [], []], done = []; let nan = 0, stuck = 0, over = 0, chic = 1e9, gap = 0, est = 0, estN = 0, lapMax = 0;
+  for (const difficulty of [0, 1, 2]) for (let seed = 1; seed <= 10; seed++) {
+    const r = runRace({ playerId: CARS[seed % 5].id, difficulty, seed, laps: 2, dt: seed === 10 ? 1 / 60 : DT }); pos[difficulty].push(r.pos); done.push(r.done); nan += r.nan; stuck = Math.max(stuck, r.stuck); over += r.over; chic = Math.min(chic, ...(r.chicane || [0])); gap = Math.max(gap, r.res[4].gap); lapMax = Math.max(lapMax, r.res[4].bestLap);
+    for (const a of r.res) if (!a.finished) { const b = r.real.find(x => x.id === a.id); if (b.finished) { est += Math.abs(a.time - b.time); estN++; } }
+  }
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  ok("30 races with the phone bot: all finish, no NaN, nobody outside the walls", done.every(Boolean) && !nan && !over); ok("nobody stuck over 5 s", stuck < 5, `longest ${f1(stuck)} s`); ok("everyone through the first chicane on lap 1", chic > 720, `last car at ${chic} m after 26 s`);
+  ok("difficulty changes the result", mean(pos[0]) < mean(pos[1]) && mean(pos[1]) < mean(pos[2]), `mean place ${pos.map(p => f1(mean(p))).join(" / ")}  [${pos.map(p => p.join("")).join(" ")}]`); ok("field stays together", gap < 60, `largest gap to the winner ${f1(gap)} s over 2 laps`); ok("estimated finish times are sensible", !estN || est / estN < 4, `mean error ${f1(est / estN)} s over ${estN}`);
+}
+{ const mid = []; for (let seed = 1; seed <= 6; seed++) { const r = runRace({ playerId: CARS[seed % 5].id, difficulty: 0, seed, laps: 2, bot0: { care: .7, noise: .2, delay: .14, lineUse: .5 } }); mid.push([r.pos, r.res.find(x => x.isPlayer).bestLap]); } ok("a so-so driver can win on easy", mid.some(s => s[0] === 1), mid.map(s => `P${s[0]} ${f1(s[1])}`).join(", ")); }
+{ const slow = []; for (let seed = 1; seed <= 5; seed++) { const r = runRace({ playerId: CARS[seed % 5].id, difficulty: 0, seed, laps: 2, bot0: { care: .6, noise: .3, delay: .18, lineUse: .3 } }); slow.push([r.pos, r.res.find(x => x.isPlayer).bestLap]); } ok("a very clumsy beginner still gets round", slow.every(s => s[1] > 0 && s[1] < 175), slow.map(s => `P${s[0]} ${f1(s[1])}`).join(", ")); }
+for (const [name, assists, dt] of [["steering help off", { steerHelp: false }, DT], ["60 steps a second", {}, 1 / 60]]) {
+  const r = createRace({ track: T, playerId: "murcielago", mode: "trial", laps: 1, seed: 4, assists }), bot = phoneBot(T, prng(4), assists.steerHelp === false ? { gain: 1, far: 1 } : {}); let worst = 0; for (let t = 0; t < 200 && r.phase !== "finished"; t += dt) { r.step(dt, bot(r.player, dt)); r.events.length = 0; worst = Math.max(worst, Math.abs(r.player.yawRate)); }
+  ok(`phone bot laps with ${name}`, r.phase === "finished" && r.player.bestLap < 145, `${f1(r.player.bestLap)} s, fastest yaw ${f1(worst)} rad/s`);
+}
+// ── cost ──
+{
+  const r = createRace({ track: T, playerId: "one1", seed: 9, laps: 50 }), raw = { steer: 0, throttle: 0, brake: 0, handbrake: 0 }, bot = phoneBot(T, prng(1)); for (let i = 0; i < 12000; i++) { r.step(DT, bot(r.player, DT, r.cars)); r.events.length = 0; }
+  globalThis.gc?.(); const m0 = process.memoryUsage().heapUsed, t0 = performance.now(); let n = 24000; for (let i = 0; i < n; i++) { raw.steer = r.player.track.d * -.05; r.step(DT, raw); r.events.length = 0; }
+  const ms = (performance.now() - t0) / n, bytes = (process.memoryUsage().heapUsed - m0) / n; ok("step() under 0.15 ms for five cars", ms < .15, `${(ms * 1000).toFixed(1)} µs, heap growth ${bytes.toFixed(0)} bytes per step`);
+}
+// ── camera ──
+{
+  const cam = { position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, rotation: {}, up: { set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, fov: 60, t: [0, 0, 0], lookAt(x, y, z) { this.t = [x, y, z]; }, updateProjectionMatrix() {}, rotateZ() {} };
+  for (const aspect of [.46, 2.16]) for (const mode of ["chase", "far", "driver"]) {
+    const r = createRace({ track: T, playerId: "murcielago", seed: 2, laps: 2 }), rig = createCameraRig(cam), bot = phoneBot(T, prng(3)); rig.mode = mode; rig.snap(r.player); let near = 99, low = 99, jump = 0, view = 0, tallV = 0, px = 0, pz = 0, first = true, fov = [999, 0];
+    for (let i = 0; i < 60 * 45; i++) {
+      const c = r.player; r.step(DT, bot(c, DT, r.cars)); r.step(DT, bot(c, DT, r.cars)); r.events.length = 0; rig.update(c, 1 / 60, { look: 0, aspect }); const p = cam.position;
+      const dx = p.x - c.x, dz = p.z - c.z, along = dx * Math.cos(c.h) - dz * Math.sin(c.h), across = dx * Math.sin(c.h) + dz * Math.cos(c.h); if (mode !== "driver") near = Math.min(near, Math.max(Math.abs(along) - 2.35, Math.abs(across) - 1.03)); low = Math.min(low, p.y); fov = [Math.min(fov[0], cam.fov), Math.max(fov[1], cam.fov)];
+      if (!first) jump = Math.max(jump, Math.hypot(p.x - px - c.vx / 60, p.z - pz - c.vz / 60)); px = p.x; pz = p.z; first = false;
+      if (mode !== "driver") {                                                        // project the body's corners: how much of the picture's half width and half height they reach
+        let fx = cam.t[0] - p.x, fy = cam.t[1] - p.y, fz = cam.t[2] - p.z; const L = Math.hypot(fx, fy, fz); fx /= L; fy /= L; fz /= L; const q = Math.hypot(fx, fz), rx = -fz / q, rz = fx / q, ux = -fy * fx / q, uy = q, uz = -fy * fz / q, tan = Math.tan(cam.fov / 114.6);
+        for (const a of [-2.35, 2.35]) for (const b of [-1.03, 1.03]) for (const y of [0, 1.1]) { const X = c.x + a * Math.cos(c.h) + b * Math.sin(c.h) - p.x, Z = c.z - a * Math.sin(c.h) + b * Math.cos(c.h) - p.z, Y = y - p.y, d = X * fx + Y * fy + Z * fz; view = Math.max(view, d < .3 ? 9 : Math.abs(X * rx + Z * rz) / d / tan / aspect); tallV = Math.max(tallV, d < .3 ? 9 : Math.abs(X * ux + Y * uy + Z * uz) / d / tan); }
+      }
+    }
+    ok(`camera ${mode} ${aspect < 1 ? "portrait" : "landscape"}`, near > .5 && low > .7 && jump < .6 && view < .98 && tallV < 1.02 && fov.every(Number.isFinite), `nearest ${f1(near)} m, height ${f1(low)}, jump ${jump.toFixed(2)} m, car reaches ${(view * 100).toFixed(0)} % of the half width, ${(tallV * 100).toFixed(0)} % of the half height, fov ${fov.map(v => v.toFixed(0)).join("-")}`);
+  }
+}
+console.log(bad ? `\n${bad} FAILED` : "\nall passed"); process.exit(bad ? 1 : 0);

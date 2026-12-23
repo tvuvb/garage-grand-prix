@@ -1,0 +1,30 @@
+<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style><canvas id="c"></canvas>
+<script src="../../vendor/three.min.js"></script><script src="../../garage/specs.js"></script><script src="../../garage/car3d.js"></script><script src="../../garage/detail3d.js"></script>
+<script type="module">
+import { loadModels, createCarModel, createShowroom } from "../../js/carmodel.js";
+const THREE = window.THREE, r = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, preserveDrawingBuffer: true });
+r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping;
+const t0 = performance.now(); await loadModels(); const loadMs = performance.now() - t0;
+const show = createShowroom(); show.environment(r);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8a9096).convertSRGBToLinear(); scene.environment = show.scene.environment;
+const sun = new THREE.DirectionalLight(0xffdcae, 1.3); sun.position.set(-8, 5, 3); scene.add(sun, new THREE.HemisphereLight(0xbdd4f5, 0x55533f, 0.55));
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x55565a).convertSRGBToLinear() })); gnd.rotation.x = -Math.PI / 2; scene.add(gnd);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 500); let m = null; const models = {};
+window.api = {
+  loadMs,
+  car(id, lod, view, state = {}, driver) {
+    if (m) scene.remove(m.group);
+    const t = performance.now(); m = models[id + lod] || (models[id + lod] = createCarModel(id, { lod })); const ms = performance.now() - t; scene.add(m.group);
+    m.update(Object.assign({ x: 0, z: 0, h: 0, pitch: 0, roll: 0, bump: 0, wheelSpin: 0, wheelSteer: 0, brake: 0 }, state), 1 / 60); m.setDriverView(!!driver);
+    r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = 30; cam.near = 0.1;
+    const P = { rq: [-5.2, 2.0, -3.6], q: [6.4, 2.2, 4.6], side: [0, 1.0, 10.5], close: [-4.2, 1.2, -1.6], rear: [-6, 2.0, 0.0], front: [4.6, 1.6, 2.6], top: [-0.01, 11, 0] }[view];
+    if (view === "driver") { cam.fov = 62; cam.position.set(m.eye.x, m.eye.y, 0); cam.lookAt(10, m.eye.y - 0.9, 0); }
+    else { cam.position.set(...P); cam.lookAt(0, 0.55, 0); }
+    cam.updateProjectionMatrix(); r.render(scene, cam);
+    let meshes = 0; m.group.traverse(o => { if (o.isMesh) meshes++; });
+    return { calls: r.info.render.calls - 1, meshes, tris: r.info.render.triangles - 2, ms: Math.round(ms), len: m.length, w: m.width, eye: m.eye };
+  },
+  show(id, secs) { show.setCar(id); r.setSize(innerWidth, innerHeight, false); show.update(secs, innerWidth / innerHeight); r.render(show.scene, show.camera); return { calls: r.info.render.calls, tris: r.info.render.triangles }; },
+};
+window.ready = true;
+</script>
