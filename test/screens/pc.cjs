@@ -29,6 +29,8 @@ async function open(browser, url, options) {
     ok(files.some(f => f.endsWith("/models/pc/p1gtr.js")) && !files.some(f => f.endsWith("/models/p1gtr.js")), "a computer loads the detailed P1 GTR instead of the phone's");
     ok(await page.locator('[data-seg="set:quality"] button').count() === 3 && !await page.locator('[data-switch="driftButton"]').count(), "Settings offers Ultra and leaves out the thumb controls");
     await page.click('[data-act="go"]'); await page.waitForFunction(() => __game.race?.phase === "racing", null, { timeout: 90000 });
+    const glass = await page.evaluate(async () => { const { createCarModel } = await import("/js/carmodel.js"); return ["hi", "lo"].map(lod => { let n = 0; const m = createCarModel("p1gtr", { lod }); m.group.traverse(q => { if (q.name === "window") n++; }); m.dispose(); return n; }); });
+    ok(glass[0] === 1 && glass[1] === 0, "the P1 GTR has clear windows up close, its light version is plain");
     const car = () => page.evaluate(() => { const c = __game.race.player; return { time: __game.race.time, speed: c.speed, throttle: c.throttle, brake: c.brake, steer: c.steer }; });
     const until = t => page.waitForFunction(t => __game.race.time >= t, t, { timeout: 120000 });
     await page.evaluate(() => { wheel.axes[2] = -1; }); await until(2.5);

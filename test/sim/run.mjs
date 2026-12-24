@@ -191,7 +191,7 @@ for (const [name, assists, dt] of [["steering help off", { steerHelp: false }, D
 }
 // ── sculpted car models (tools/blender/one1.py and the other recipes, packed by carpack.py): checked once the file is there ──
 for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs", "pc/p1gtr"]) {
-  const [full, light] = id.startsWith("pc/") ? [80000, 22000] : [45000, 10000];
+  const [full, light, size] = id.startsWith("pc/") ? [100000, 22000, 900] : [45000, 10000, 700];
   const high = { amggt: 1.36, gt3rs: 1.33 }[id] || 1.3;            // real heights: the AMG 1.354 m, the 911 with its wing 1.322 m
   const file = new URL(`../../js/models/${id}.js`, import.meta.url); if (!existsSync(file)) continue;
   const { CAR, DATA } = await import(file), buf = gunzipSync(Buffer.from(DATA, "base64")), tris = { hi: 0, lo: 0 }, lo = [0, 0, 0], hi = [0, 0, 0]; let badIndex = 0, badNormal = 0, noMat = 0;
@@ -212,6 +212,6 @@ for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs", "pc/p1gtr"]) 
   ok(`${id} model: normals are unit length`, !badNormal, `${badNormal} are not`);
   ok(`${id} model: inside its length and width, on the road, under ${high.toFixed(2)} m`, -lo[0] <= CAR.L / 2 + .02 && hi[0] <= CAR.L / 2 + .02 && hi[2] <= CAR.W / 2 + .02 && lo[1] >= -.001 && hi[1] <= high, `x ${lo[0].toFixed(2)} to ${hi[0].toFixed(2)}, y ${lo[1].toFixed(3)} to ${hi[1].toFixed(2)}, half width ${hi[2].toFixed(2)}`);
   ok(`${id} model within its triangles: ${full} full, ${light} light`, tris.hi > 0 && tris.lo > 0 && tris.hi <= full && tris.lo <= light, `${tris.hi} and ${tris.lo}`);
-  ok(`${id} model under 700 KB`, statSync(file).size <= 700 * 1024, `${(statSync(file).size / 1024).toFixed(1)} KB`);
+  ok(`${id} model under ${size} KB`, statSync(file).size <= size * 1024, `${(statSync(file).size / 1024).toFixed(1)} KB`);
 }
 console.log(bad ? `\n${bad} FAILED` : "\nall passed"); process.exit(bad ? 1 : 0);

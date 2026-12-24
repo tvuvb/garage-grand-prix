@@ -87,6 +87,17 @@ export function createReflections(renderer) {
     strength, mark, toSun,                                       // mark: only while the picture is being drawn, or the page would show through the paint
     adopt(model, mirrors) {
       model.group.traverse(m => {
+        if (m.name === "window" && mirrors && !m.material.userData.live) {      // clear glass: the flatter you look along it, the more it mirrors
+          m.material.userData.live = true;
+          m.material.onBeforeCompile = sh => {
+            sh.uniforms.tLive = uniform; sh.uniforms.uLive = strength;
+            sh.fragmentShader = "uniform samplerCube tLive; uniform float uLive;\n" + sh.fragmentShader.replace("#include <output_fragment>", `{
+              vec3 vw = normalize(vViewPosition), rw = inverseTransformDirection(reflect(-vw, geometryNormal), viewMatrix); float facing = max(dot(geometryNormal, vw), 0.0), f = uLive * (0.05 + 0.80 * pow(1.0 - facing, 4.0));
+              float a = mix(diffuseColor.a, 1.0, f); outgoingLight = mix(outgoingLight * diffuseColor.a, pow(textureCube(tLive, rw, 1.0).rgb, vec3(2.2)) * 1.15, f) / a; diffuseColor.a = a; }
+              #include <output_fragment>`);
+          };
+          m.material.customProgramCacheKey = () => "window-live"; m.material.needsUpdate = true; return;
+        }
         if (!m.isMesh || !["paint", "body"].includes(m.name) || m.material.transparent || m.material.userData.live) return;
         const mat = m.material, compile = mat.onBeforeCompile, key = mat.customProgramCacheKey(); mat.userData.live = true;
         mat.onBeforeCompile = (sh, r) => {

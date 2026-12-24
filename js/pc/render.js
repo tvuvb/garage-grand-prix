@@ -193,7 +193,7 @@ export function createPicture(renderer) {
       parts.forEach((p, i) => { p.visible = seen[i]; });
     }
     const c = o.cars[o.player]; shade.uniforms.nearM.value = aim(nearCam, c.x + fwd.x * CLOSE * 0.3, c.z + fwd.z * CLOSE * 0.3, CLOSE, NEAR);
-    const things = new Set(o.models.map(m => m.group)), glow = []; o.models.forEach(m => m.group.traverse(q => { if (q.name === "glow" || q.name === "cover") glow.push(q); }));
+    const things = new Set(o.models.map(m => m.group)), glow = []; o.models.forEach(m => m.group.traverse(q => { if (q.name === "glow" || q.name === "cover" || q.name === "window") glow.push(q); }));
     if (o.driver) me.setDriverView(false);                                                 // the cockpit model is cut open: its shadow must be the whole car's
     hide([...blobs, ...glow, ...scene.children.filter(q => !things.has(q))], () => { renderer.setRenderTarget(nearMap); renderer.clear(); renderer.render(scene, nearCam); });
     if (o.driver) me.setDriverView(true); S.inside.value = o.driver ? o.player + 1 : 0;

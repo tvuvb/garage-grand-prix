@@ -84,9 +84,10 @@ def bodywork():
         a, c = b.P[E[:, 0]], b.P[E[:, 1]]; k = len(a); q = np.arange(k); inn = np.array([0, 0, -.05]); b.add(Mesh(np.vstack([a, c, a + inn, c + inn]), None, np.vstack([np.c_[q, q + k, q + 2 * k], np.c_[q + k, q + 3 * k, q + 2 * k]]), "black"))
     b.cut(lambda P: np.maximum(P[:, 1] - curve([(.70, .02), (.735, .118), (.80, .140), (.86, .172), (.93, .225), (.98, .285)])(P[:, 2]), 1.85 - P[:, 0]), "carbon", size=.03)      # the cheek is black under the lower canard
     b.cut(front(HOOK, 1.85), "hook", ["paint", "carbon"], size=.025)      # sunk at the end, so that the cuts in between stay clean
-    h = b.cut(front(LAMP, 1.78), "lampbox", size=.02); cover = b.take(h); cover.S[:] = "cover"; b.pocket(h, move(-.030, -.022, -.012), "black", "dark")
+    h = b.cut(front(LAMP, 1.78), "lampbox", size=.02); cover = b.take(h); cover.S[:] = "cover"; b.pocket(h, move(-.046, -.030, -.016), "black", "housing")
     h = b.cut(front(MOUTH, 1.9), "x", size=.025); b.pocket(h, move(-.14, .005, 0), "black", "mesh")
-    h = b.cut(above(VENT, .4), "x", size=.022); b.pocket(h, lambda P, N: np.c_[0 * P[:, 0], -.085 * np.clip((P[:, 0] - 1.74) / .30, 0, 1) ** .9 - .002, 0 * P[:, 0]], "black", "black")
+    lip = above(VENT, .4); h = b.cut(lambda P: lip(P) - .009, "x", size=.022); b.pocket(h, move(0, -.006, 0), "inner", "inner", soft=True)      # a rolled edge
+    h = b.cut(lip, "x", size=.022); b.pocket(h, lambda P, N: np.c_[0 * P[:, 0], -.085 * np.clip((P[:, 0] - 1.74) / .30, 0, 1) ** .9 - .002, 0 * P[:, 0]], "duct", "duct", soft=True)
     h = b.cut(side(SCOOP), "x", size=.025); b.pocket(h, lambda P, N: np.c_[0 * P[:, 0], 0 * P[:, 0], -DEEP(P[:, 0])], "inner", "carbon", soft=True)
     h = b.cut(lambda P: np.maximum(sdf(INTAKE, P[:, 0], P[:, 2]), curve([(-.1, .715), (.05, .695), (.2, .66), (.4, .61)])(P[:, 0]) - P[:, 1]), "x", size=.02); b.pocket(h, lambda P, N: np.c_[0 * P[:, 0], -.050 * np.clip((.64 - P[:, 0]) / .50, 0, 1) ** 1.4 - .001, -.022 * np.clip((.64 - P[:, 0]) / .50, 0, 1) ** 1.4], "inner", "inner", soft=True); b.cut(lambda P: np.maximum.reduce([sdf(INTAKE, P[:, 0], P[:, 2]), P[:, 0] - .20 + 1.6 * (P[:, 2] - .85), curve([(-.1, .67), (.05, .65), (.2, .615), (.4, .57)])(P[:, 0]) - P[:, 1]]), "dark", size=.02)
     h = b.cut(above(FUEL, .6), "x", size=.02); b.pocket(h, move(0, -.03, 0), "black", "dark")
@@ -98,16 +99,50 @@ def bodywork():
     band(b, lambda P: P[:, 2] - curve([(2.465, .275), (2.39, .33), (2.21, .455), (2.13, .487), (1.88, .555), (1.57, .605), (1.2, .628)])(P[:, 0]), .0022, "dark", lambda P: (P[:, 0] > 1.15) & (P[:, 1] > .375), .04, skin)
     band(b, lambda P: P[:, 1] - curve([(0, .378), (.264, .378), (.43, .380), (.56, .402), (.66, .425), (.75, .448)])(P[:, 2]), .0022, "dark", lambda P: (P[:, 0] > 1.95) & (P[:, 2] < .755), .04, skin)
     b.pocket(b.S == "hook", lambda P, N: np.array([-.07, 0, -.012]) * np.clip((.50 - P[:, 1]) / .10, .05, 1)[:, None], "black", "mesh")
+    c = b.mid(); b.drop((c[:, 0] > -.60) & (c[:, 0] < SCREEN(c[:, 2]) - .07) & (c[:, 2] < SIDEB(c[:, 0]) - .05) & (c[:, 1] > .55) & (c[:, 1] < 1))      # open under the glass
     return b.clean(), cover, clean
 
+SCREEN = curve([(0, 1.58), (.30, 1.565), (.52, 1.45), (.675, 1.27), (.75, 1.07)])                 # foot of the windscreen
 PILLAR = curve([(1.20, .735), (1.06, .708), (.84, .650), (.71, .610), (.55, .570), (.40, .55)])
 def canopy():
     c = shell(*cage(len(CX) - 1, len(CA) - 1, 4, ctop, cskirt), 2, "paint"); smooth = Mesh(c.P, c.N, c.T, c.S, c.U)
     c.cut(lambda P: P[:, 2] - curve([(.60, .555), (.2, .51), (-.2, .46), (-.6, .42), (-1.1, .375), (-1.6, .38), (-2.1, .38)])(P[:, 0]), "carbon", size=.045)      # black down the middle of the roof
     c.cut(lambda P: np.maximum(P[:, 2] - PILLAR(P[:, 0]), .52 - .06 * np.minimum(P[:, 2] / .55, 1) ** 2 - P[:, 0]), "glass", size=.035)
     c.cut(lambda P: np.maximum(sdf(WINDOW, P[:, 0], P[:, 1]), .42 - P[:, 2]), "glass", size=.03)
+    c.cut(lambda P: np.maximum.reduce([P[:, 2] - PILLAR(P[:, 0]) + .030, .60 - .05 * np.minimum(P[:, 2] / .55, 1) ** 2 - P[:, 0], P[:, 0] - SCREEN(P[:, 2]) + .085]), "window", size=.035)      # clear, inside a black border
+    c.cut(lambda P: np.maximum(sdf(WINDOW, P[:, 0], P[:, 1]) + .020, .42 - P[:, 2]), "window", size=.03)
     band(c, lambda P: P[:, 0] + .20 + .27 * (1.033 - P[:, 1]), .005, "dark", lambda P: (P[:, 2] > .40) & (P[:, 1] > .80), .04)
+    q = c.take(~np.isin(c.S, ["window"]) & (c.mid()[:, 0] > -.64)); LINING[:] = [simplify(Mesh(q.P - .016 * q.N, -q.N, q.T[:, ::-1], "trim"), 700, .05, 1.2, .3)]      # the roof from inside
     return c.clean(), smooth
+
+# ── cabin, seen through the glass of the player's car: tub, dash, seats, cage; the driver and the wheel on the left ──
+LINING = []
+def cabin(top):
+    m, one = Mesh(), Mesh(); path = lambda *p, n=5: smooth_loop(list(p), n, False)
+    def facing(g, to): g = g if ((np.array(to) - g.P) * g.N).sum() > 0 else Mesh(g.P, -g.N, g.T[:, ::-1], g.S); return g
+    for q in LINING: m.add(q)
+    rim = path((1.50, 0), (1.485, .30), (1.37, .52), (1.19, .655), (1.00, .705), (.64, .70), (.38, .67), (.08, .64), (-.26, .62), (-.50, .58), n=4)
+    m.add(facing(grid([[(x, y0 + (min(float(SIDEY(x)), .84) + .01 - y0) * t, z - .05 * (1 - t)) for t in (0, .5, 1)] for x, z in rim for y0 in (.17,)], "trim"), (.4, .6, 0)))
+    m.add(facing(grid([[(x, float(SIDEY(x)) + dy, float(SIDEB(x)) - dz) for dy, dz in ((-.02, .075), (.004, .006))] for x in (1.06, .92, .78, .64, .5, .38, .2, .08, -.1, -.26, -.4, -.5, -.6)], "trim"), (.4, 2, 0)))      # sill under the side window
+    m.add(facing(grid([[(1.48, .17, z), (.5, .17, z), (-.52, .17, z)] for z in (0, .3, .60)], "dark"), (.4, 2, 0))); m.add(facing(grid([[(-.50 - .07 * t, .17 + (top(-.57, z) - .035 - .17) * t, z) for t in (0, .5, 1)] for z in (0, .12, .24, .34, .42, .50)], "trim"), (.6, .6, 0)))
+    rows = []                                                       # dash, up to just under the foot of the screen
+    for z in (0, .08, .16, .24, .32, .40, .48, .56, .62, .655): f = float(SCREEN(z)) - .045; rows.append([(f, .712, z), ((f + 1.02) / 2, .748, z), (1.02, .760, z), (.965, .748, z), (.940, .715, z), (.945, .66, z), (.975, .56, z), (1.0, .42, z)])
+    m.add(facing(grid(rows, "dash"), (.9, 3, 0))); m.add(box((-.10, .17, 0), (.97, .40, .075), "dash")); m.add(box((.93, .60, 0), (.945, .70, .11), "glass"))
+    spine = path((.60, .39), (.34, .315), (.14, .315), (.03, .43), (-.07, .64), (-.155, .82), (-.205, .96), (-.215, 1.005), n=3); k = np.linspace(0, 1, len(spine)); wide = curve([(0, .19), (.4, .215), (.7, .235), (.82, .20), (.92, .135), (1, .115)]); lug = curve([(0, .05), (.35, .085), (.7, .11), (.85, .06), (1, .03)]); d = unit(np.gradient(spine, axis=0)); rows = []
+    for (x, y), (dx, dy), t in zip(spine, d, k): rows.append([(x + dy * float(lug(t)) * abs(a) ** 2.6, y - dx * float(lug(t)) * abs(a) ** 2.6, .30 + a * float(wide(t))) for a in (-1.06, -1, -.88, -.7, -.4, 0, .4, .7, .88, 1, 1.06)])
+    m.add(facing(grid(rows, "seat"), (3, 3, .3)))
+    for z in (.225, .375): m.add(blade(np.array([(-.115, .83, z - .022), (.035, .56, z - .022), (.17, .37, z - .015)]), np.array([(-.115, .83, z + .022), (.035, .56, z + .022), (.17, .37, z + .015)]), .006, "orange"))      # harness
+    low = lambda pts: [(x, min(y, float(top(x, z)) - .034), z) for x, y, z in pts]
+    m.add(tube(low(path((1.14, .775, .615), (.86, .905, .570), (.56, 1.025, .505), (.15, 1.085, .445), (-.28, 1.065, .415), (-.50, .985, .395))), .014, "cage", 8)); m.add(tube(low(path((-.44, .20, .53), (-.44, .70, .50), (-.44, .90, .43), (-.44, 1.025, .33), (-.44, 1.045, 0))), .016, "cage", 8)); m.add(tube([(-.44, .98, .40), (-.44, .30, 0)], .013, "cage", 8))
+    s = -.30                                                        # the wiper stays behind x = 1.48: the game takes the bonnet's height just ahead of that
+    ring = lambda x, y, r, t: (x - .30 * r * np.sin(t), y + .95 * r * np.sin(t), s + r * np.cos(t))      # steering wheel, driver, wiper
+    one.add(tube([ring(.545, .735, .145, t) for t in np.linspace(0, 2 * np.pi, 33)], .014, "dark", 8, caps=False)); one.add(blade(np.array([(.535, .765, s - .13), (.535, .765, s + .13)]), np.array([(.565, .690, s - .13), (.565, .690, s + .13)]), .018, "dash")); one.add(tube([(.55, .73, s), (.96, .62, s)], .025, "dark", 8))
+    ball = lambda c, r, slot, u0=0, u1=np.pi, v0=0, v1=2 * np.pi, n=14, g=1.: outward(grid([[(c[0] + g * r[0] * np.sin(u) * np.cos(v), c[1] + g * r[1] * np.cos(u), c[2] + g * r[2] * np.sin(u) * np.sin(v)) for v in np.linspace(v0, v1, 2 * n)] for u in np.linspace(u0, u1, n)], slot))
+    head, size = (.050, .905, s), (.138, .128, .118); one.add(ball(head, size, "white")); one.add(ball(head, size, "glass", 1.18, 1.72, -1.15, 1.15, 8, 1.02)); one.add(ball(head, size, "orange", .05, .32, 0, 2 * np.pi, 6, 1.012))
+    one.add(tube(path((.13, .36, s), (.05, .50, s), (-.005, .66, s), (.005, .78, s), (.03, .85, s)), list(np.interp(np.linspace(0, 1, 21), [0, .3, .65, .85, 1], [.13, .135, .150, .095, .055])), "suit", 14, 1.25))
+    for e in (1, -1): one.add(tube(path((.00, .755, s + e * .165), (.14, .60, s + e * .225), (.36, .655, s + e * .195), (.52, .755, s + e * .145)), [.058] * 6 + [.046] * 5 + [.036] * 5, "suit", 10)); one.add(ball((.525, .755, s + e * .143), (.045, .045, .035), "dark", n=7)); one.add(tube(path((.16, .38, s + e * .08), (.55, .50, s + e * .10), (.95, .33, s + e * .10)), .068, "suit", 10))
+    w = [np.array([x, top(x, abs(z)) + .012, z]) for x, z in path((1.468, .05), (1.435, -.06), (1.385, -.17), (1.32, -.26), n=4)]; one.add(tube(w, .008, "dark", 6)); a = [np.array([x, top(x, abs(z)) + .006, z]) for x, z in path((1.462, -.03), (1.420, -.17), (1.350, -.31), (1.25, -.44), n=4)]; one.add(tube([p + [0, .004, 0] for p in a], .006, "dark", 6))
+    return m, one
 
 # ── parts bolted on ──
 def extras(clean, roof):
@@ -171,9 +206,15 @@ def extras(clean, roof):
     fine.add(tube([(2.40 + .030 * np.sin(t), .262, .475 + .038 * np.cos(t)) for t in np.linspace(0, 2 * np.pi, 21)], .007, "red", 6, caps=False))      # towing eye
     # lamps: a bright line along the top edge that hooks round the outside, projectors inside
     fx = lambda y, z: ray((4, y, z), (-1, 0, 0)); face = lambda pts, d: [np.array(fx(y, z)) - [d, d * .55, d * .3] for z, y in pts]
-    lp = path((.640, .528, 0), (.70, .562, 0), (.765, .588, 0), (.825, .600, 0), (.868, .594, 0), (.890, .568, 0), (.892, .532, 0), (.880, .492, 0), n=6); m.add(tube(face([(z, y) for z, y, _ in lp], .012), .0060, "lamp", 6))
-    for z, y, q in ((.852, .562, .024), (.795, .562, .019), (.745, .546, .015)): c = np.array(fx(y, z)) - [.030, .012, .008]; d = unit(np.array([[1, .25, .35]]))[0]; m.add(tube([c - .02 * d, c + .016 * d], q, "steel", 14)); fine.add(tube([c + .012 * d, c + .020 * d], [q * .76, q * .5], "lamp", 12))
-    edge2 = face([(z, y) for z, y, _ in path((.690, .503, 0), (.76, .5155, 0), (.829, .5125, 0), (.855, .498, 0), (.8605, .473, 0), (.855, .440, 0), (.842, .404, 0), (.826, .378, 0), n=5)], .001); m.add(tube(edge2, .0032, "steel", 5))
+    lp = path((.640, .528, 0), (.70, .562, 0), (.765, .588, 0), (.825, .600, 0), (.868, .594, 0), (.890, .568, 0), (.892, .532, 0), (.880, .492, 0), n=6); m.add(tube(face([(z, y) for z, y, _ in lp], .012), .0048, "lamp", 6))
+    look = unit(np.array([[1, .25, .35]]))[0]; right = unit(np.cross([0, 1, 0], look)); over = np.cross(look, right); at = lambda z, y, d: np.array(fx(y, z)) - np.array([1, .65, .35]) * d
+    c = at(.858, .552, .034); m.add(outward(tube([c - .02 * look, c + .012 * look, c + .016 * look], [.031, .031, .027], "steel", 20))); fine.add(tube([c + .014 * look, c + .019 * look], [.0255, .0235], "dark", 18)); fine.add(outward(grid([[c + .017 * look + .021 * (np.sin(u) * (np.cos(v) * right + np.sin(v) * over) + .75 * np.cos(u) * look) for v in np.linspace(0, 2 * np.pi, 16, endpoint=False)] for u in (.05, .5, 1.0, 1.57)], "lens", closed=True)))      # the main beam behind its round lens
+    for z in np.linspace(.672, .818, 8):
+        y = float(curve([(.672, .533), (.71, .551), (.75, .566), (.79, .575), (.822, .577)])(z))                                            # a row of small lights, each in its own bright cup
+        c = at(z, y - .010, .030); cup = lambda r, d: [c + d * look + r * (np.cos(t) * right + np.sin(t) * over) for t in np.linspace(0, 2 * np.pi, 8, endpoint=False) + np.pi / 8]
+        fine.add(grid([cup(.0125, .016), cup(.0105, .016), cup(.0055, .002)], "steel", closed=True)); fine.add(tube([c, c + .004 * look], .0055, "lamp", 8))
+    for z, y in ((.875, .500), (.868, .470), (.858, .440)): c = at(z, y, .030); fine.add(outward(tube([c - .016 * right, c + .016 * right], .0045, "steel2", 6)))      # ribs down the outer leg
+    ring = face([(z * .992 + .0062, y * .992 + .0040) for z, y in np.vstack([LAMP, LAMP[:1]])], .0015); m.add(tube(ring, .0030, "steel", 5, caps=False))      # bright edge all the way round
     # tail lamp: a thin red line along the top edge of the opening
     rx = lambda y, z: ray((-4, y, max(z, .002)), (1, 0, 0)); tl = [(.868, .662), (.845, .694), (.80, .717), (.74, .7265), (.66, .7265), (.58, .709), (.50, .682), (.44, .664)]; row = []
     for z, y in path(*tl, n=4): p = rx(y + .013, z); row += [(p[0] - .001, y, z)] if p is not None else []
@@ -192,6 +233,7 @@ def extras(clean, roof):
         for P, T, slot in words:
             X = (-.21 + k * P[:, 0]) if d > 0 else (.79 - k * P[:, 0]); Y = line(X) + k * P[:, 1] * .92; q = Mesh(np.c_[X, Y, 0 * X], None, T, slot); q.refine(lambda P: 0 * P[:, 0], .04, rounds=4)
             q.P[:, 2] = [d * (out(x, y) - float(DEEP(x)) + .004) for x, y, _ in q.P]; q.N = q.normals(); one.add(q if q.N[:, 2].sum() * d > 0 else Mesh(q.P, -q.N, q.T[:, ::-1], q.S))
+    inside, his = cabin(top); fine.add(inside); one.add(his)
     m.P[:, 2] = np.maximum(m.P[:, 2], 0); return m, fine, one
 up = lambda m: m if m.N[:, 1].sum() > 0 else Mesh(m.P, -m.N, m.T[:, ::-1], m.S)
 
@@ -208,15 +250,17 @@ def wheel(R, w, hi):                                               # about the h
         g = grid(rows, "rim", closed=True); g = g if (g.N[:, 2] * (g.P[:, 2] - z + .05)).sum() > 0 else Mesh(g.P, -g.N, g.T[:, ::-1], g.S); m.add(flat(g, 50))
     m.add(outward(tube([(0, 0, z - .085), (0, 0, z - .030)], .040, "rim", 10 if hi else 6))); m.add(outward(tube([(0, 0, z - .035), (0, 0, z - .010)], [.030, .026], "nut", 6)))
     if hi:
-        m.add(lathe([(.195, z - .125), (.195, z - .105), (.085, z - .105)], "disc", 30)); a = np.linspace(-.42, .42, 7) + (np.pi if w < .3 else 0)
+        m.add(lathe([(.198, z - .134), (.198, z - .124), (.194, z - .123), (.194, z - .115), (.198, z - .114), (.198, z - .104), (.120, z - .104), (.118, z - .100)], "disc", 48)); m.add(lathe([(.118, z - .100), (.108, z - .088), (.040, z - .086)], "bell", 30))
+        for q in range(24): t = q * np.pi / 12; m.add(outward(grid([[((r) * np.cos(t + b + (r - .13) * 3.2), (r) * np.sin(t + b + (r - .13) * 3.2), z - .1032) for b in (-.010, .010)] for r in (.130, .160, .190)], "dark")))      # curved grooves
+        a = np.linspace(-.42, .42, 7) + (np.pi if w < .3 else 0)
         m.add(flat(outward(grid([[(r * np.cos(t), r * np.sin(t), q) for r, q in ((.115, z - .155), (.115, z - .082), (.150, z - .072), (.208, z - .082), (.208, z - .155))] for t in a], "caliper", closed=True, caps=True))))
     return m
 
-MATS = {"paint": dict(c="#C6CBD1", r=.24, m=.0, paint=1), "inner": dict(c="#C6CBD1", r=.24, m=.0, paint=1), "carbon": dict(c="#131417", r=.40, m=.05, carbon=1), "black": dict(c="#0b0c0e", r=.38, m=.05), "dark": dict(c="#050506", r=.9, m=0), "mesh": dict(c="#0c0d0f", r=.6, m=.2), "edge": dict(c="#1b1d21", r=.3, m=.1),
-    "glass": dict(c="#0A1420", r=.07, m=.12), "orange": dict(c="#F2690D", r=.4, m=0), "red": dict(c="#c4151c", r=.35, m=0), "tyre": dict(c="#17181A", r=.85, m=0), "rim": dict(c="#2a2d32", r=.30, m=.5), "white": dict(c="#eeeeec", r=.5, m=0), "nut": dict(c="#8d9298", r=.35, m=.6), "steel": dict(c="#B9BEC4", r=.24, m=1), "steel2": dict(c="#7c7f84", r=.38, m=.9), "disc": dict(c="#6a6e73", r=.35, m=.85),
+MATS = {"paint": dict(c="#C6CBD1", r=.24, m=.0, paint=1), "inner": dict(c="#C6CBD1", r=.24, m=.0, paint=1), "carbon": dict(c="#131417", r=.40, m=.05, carbon=1), "black": dict(c="#0b0c0e", r=.38, m=.05), "dark": dict(c="#050506", r=.9, m=0), "mesh": dict(c="#0c0d0f", r=.6, m=.2, mesh=1), "duct": dict(c="#0e0f11", r=.30, m=.05, carbon=1), "housing": dict(c="#33373d", r=.32, m=.55), "lens": dict(c="#c8d4e0", r=.05, m=.9), "trim": dict(c="#23262b", r=.85, m=0), "dash": dict(c="#1a1c20", r=.75, m=0), "seat": dict(c="#2e3238", r=.8, m=0), "cage": dict(c="#3c4046", r=.45, m=.2), "suit": dict(c="#4a5059", r=.85, m=0), "window": dict(c="#0A1420", r=.04, m=0), "bell": dict(c="#3a3d42", r=.4, m=.5), "edge": dict(c="#1b1d21", r=.3, m=.1),
+    "glass": dict(c="#0A1420", r=.07, m=.12), "orange": dict(c="#F2690D", r=.4, m=0), "red": dict(c="#c4151c", r=.35, m=0), "tyre": dict(c="#17181A", r=.85, m=0), "rim": dict(c="#2a2d32", r=.30, m=.5), "white": dict(c="#eeeeec", r=.5, m=0), "nut": dict(c="#8d9298", r=.35, m=.6), "steel": dict(c="#B9BEC4", r=.24, m=1), "steel2": dict(c="#7c7f84", r=.38, m=.9), "disc": dict(c="#a3a8ae", r=.34, m=.55),
     "caliper": dict(c="#34373c", r=.4, m=.3), "lamp": dict(c="#ffffff", r=.1, m=0), "tail": dict(c="#8e0a10", r=.25, m=.1), "tail2": dict(c="#d4141c", r=.2, m=.1), "mirror": dict(c="#17181b", r=.35, m=.05), "cover": dict(c="#dce8f0", r=.05, m=0)}
 
 if __name__ == "__main__":
     glow = [[x + MOVE - .02, y, s * z, .13, .08] for x, y, z in ((-1.79, .69, .84), (-1.87, .72, .74), (-1.94, .72, .64), (-2.02, .69, .52)) for s in (1, -1)]
     build("pc/p1gtr", "McLaren P1 GTR for the PC version", dict(L=L, W=W, foot=.70, wsX=1.50 + MOVE, glow=glow, mats=MATS), bodywork, canopy, extras, wheel,
-        front=(FX, FR, .8555, .265), rear=(RX, RR, .8265, .335), hi=(23400, 4200), lo=(6400, 1100, 2600), crease=1.7, move=MOVE)
+        front=(FX, FR, .8555, .265), rear=(RX, RR, .8265, .335), hi=(23600, 4600), lo=(6400, 1100, 2600), crease=1.7, move=MOVE, clear=True)

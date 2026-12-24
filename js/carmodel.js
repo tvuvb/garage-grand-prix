@@ -60,7 +60,7 @@ Merge.prototype.add = function (g, color, surf, opt = {}) {
       this.p.push(P.getX(v) * flip - (hub ? hub.cx || 0 : 0), P.getY(v) - (hub ? hub.cy || 0 : 0), P.getZ(v) * flip * zs - (hub ? hub.cz || 0 : 0));
       this.n.push(N.getX(v) * flip, N.getY(v), N.getZ(v) * flip);
       this.c.push(color.r, color.g, color.b); this.s.push(...surf);
-      if (opt.ao) this.a.push(opt.ao[v], opt.carbon ? 255 : 0, opt.flake ? 255 : 0, 0);
+      if (opt.ao) this.a.push(opt.ao[v], opt.carbon ? 255 : 0, opt.flake ? 255 : 0, opt.mesh ? 255 : 0);
       if (hub) { this.extra.aHub.push(hub.x, hub.y, hub.z); this.extra.aRot.push(opt.spin ? 1 : 0, hub.front ? 1 : 0); }
     }
     this.i.push(at);
@@ -119,14 +119,14 @@ function piece(q, side) {
 }
 function sculpted(model, lod) {
   const hi = lod === "hi", head = model.head, hubs = head.hubs;
-  const paint = new Merge(), body = new Merge(), wheels = new Merge(true), cover = new Merge();
+  const paint = new Merge(), body = new Merge(), wheels = new Merge(true), cover = new Merge(), clear = new Merge();
   for (const q of model.list) {
     if (q.lod !== lod || q.slot === "cover" && !hi) continue;                 // rivals do without the clear covers: one draw call less
     const m = head.mats[q.slot], color = new THREE.Color(m.c).convertSRGBToLinear(), surf = surfOf(q.slot, { roughness: m.r, metalness: m.m });
     if (q.slot !== "glass") surf[0] = m.r;
-    const opt = { ao: q.ao, carbon: m.carbon, flake: m.flake };
+    const opt = { ao: q.ao, carbon: m.carbon, flake: m.flake, mesh: m.mesh };
     if (q.at === "body") {
-      const into = q.slot === "cover" ? cover : hi && m.paint ? paint : body;
+      const into = q.slot === "cover" ? cover : q.slot === "window" ? clear : hi && m.paint ? paint : body;
       for (const side of q.sym ? [1, -1] : [1]) into.add(piece(q, side), color, surf, opt);
     } else {
       const h = q.at === "wf" ? hubs.f : hubs.r;
@@ -134,7 +134,7 @@ function sculpted(model, lod) {
     }
   }
   const glass = cover.geometry();
-  return { paint: paint.geometry(), body: body.geometry(), wheels: wheels.geometry(), glow: halos(head.glow), cover: glass ? [glass] : [], foot: head.foot, L: head.L, W: head.W, wsX: head.wsX, packed: true };
+  return { paint: paint.geometry(), body: body.geometry(), wheels: wheels.geometry(), glow: halos(head.glow), cover: glass ? [glass] : [], window: clear.geometry(), foot: head.foot, L: head.L, W: head.W, wsX: head.wsX, packed: true };
 }
 
 /* ── one car's geometry, shared by every copy of it ── */
@@ -193,7 +193,13 @@ const WEAVE = `float ggTone = 1.0;
     diffuseColor.rgb *= 1.0 + 0.16 * h.x * fade;
     normal = normalize(normal + h * 0.07 * fade);
   }
-}
+${PC ? `  if (vAo.w > 0.5) {                                                          // honeycomb mesh, 11 mm cells
+    vec3 an = abs(vTexN); vec2 q = (an.y >= an.x && an.y >= an.z ? vTexP.xz : an.z >= an.x ? vTexP.xy : vTexP.zy) / 0.011;
+    vec2 k = vec2(1.0, 1.7320508), a = mod(q, k) - 0.5 * k, b = mod(q - 0.5 * k, k) - 0.5 * k, c = abs(dot(a, a) < dot(b, b) ? a : b);
+    float rib = smoothstep(0.36, 0.42, max(c.x, dot(c, vec2(0.5, 0.8660254)))), fade = 1.0 - smoothstep(0.25, 0.8, px / 0.011);
+    diffuseColor.rgb *= mix(1.6, mix(0.12, 5.0, rib), fade); roughnessFactor = mix(roughnessFactor, mix(1.0, 0.4, rib), fade);
+  }
+` : ""}}
 `;
 const SHADE = `{
   float so = mix(1.0, vAo.x, 0.85), d = mix(1.0, vAo.x, 0.25);
@@ -391,6 +397,7 @@ export function createCarModel(id, { lod = "hi", env } = {}) {
     mesh(body, v.body, std(false), "body");
     mesh(group, v.wheels, std(true), "wheels");
     for (const geo of v.cover) mesh(body, geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(0xdce8f0).convertSRGBToLinear(), envMap, roughness: 0.05, transparent: true, opacity: 0.16, depthWrite: false }), "cover");
+    if (v.window) mesh(body, v.window, new THREE.MeshStandardMaterial({ color: new THREE.Color(0x0a1116).convertSRGBToLinear(), envMap, roughness: 0.04, envMapIntensity: 1.1, transparent: true, opacity: 0.42, depthWrite: false }), "window");      // PC models only
     if (hi && v.glow) { const g = mesh(body, v.glow, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), "glow"); g.visible = false; }
     const sh = groundShadow(v.L, v.W);
         group.add(sh); owned.push(sh);
@@ -418,7 +425,7 @@ export function createCarModel(id, { lod = "hi", env } = {}) {
     driver = !!on;
     if (driver) seat(); else { body.position.set(0, -PIVOT, 0); u.uCut.value.x = 0; }
     if (cabin) cabin.show(driver);
-    for (const m of owned) if (m.name === "cover" || m.name === "wheels") m.visible = !driver;
+    for (const m of owned) if (m.name === "cover" || m.name === "window" || m.name === "wheels") m.visible = !driver;
     if (glowing) glowing.visible = false;
   }
   function dispose() { clear(); if (cabin) cabin.dispose(); cabin = null; }
