@@ -44,6 +44,8 @@ Pitch +nose up, roll + leans right.
 
 ## Scenery (js/scenery.js)
 `createScenery(track, {quality:0|1}) -> { group, update(camera, time), sun: DirectionalLight, setLights(n 0..5) (start gantry red lights, 5 = all on, 0 = out), sky, fog }`
+Monza's main grandstand (`PARK.stands` marked "main") is a model: `tools/blender/grandstand.py` (bpy; see its docstring) writes `js/models/grandstand.js`: integers, 9 per vertex (position cm, normal, palette index, baked occlusion and sun), index lists per part (`bay` 10 m long, `bayTrim` for quality 1, `start`, `end`, `flag`), seats and two spectator meshes.
+`js/scenery-stand.js` lays the bays into the chunks' solid geometry (no extra draw calls), lights them and seats a random crowd. Edit the recipe and run it again; never edit the data by hand.
 
 ## Car models (js/carmodel.js)
 `await loadModels()` then `createCarModel(id, {lod:"hi"|"lo"}) -> { group, length, width, update(car, dt), setLod(lod), setDriverView(bool) , dispose() }`. update() places the car, turns and steers the four wheels, tips the body, lights the brake lights. Original generator: garage/car3d.js (window.Car3D), garage/specs.js, garage/detail3d.js + garage/porsche-911-gt3-rs-2022.js (own copies; the owner's app itself must not change).

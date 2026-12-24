@@ -1,4 +1,5 @@
 // All driving checks with pass/fail: node test/sim/run.mjs   (about half a minute)
+import { statSync } from "node:fs";
 import { track as T, CARS, DT, straight, braking, cornering, slideTest, onPad, drive, pad } from "./bench.mjs";
 import { lapTimes } from "./circuits.mjs";
 import { solo } from "./solo.mjs";
@@ -166,5 +167,19 @@ for (const [name, assists, dt] of [["steering help off", { steerHelp: false }, D
     }
     ok(`camera ${mode} ${aspect < 1 ? "portrait" : "landscape"}`, near > .5 && low > .7 && jump < .6 && view < .98 && tallV < 1.02 && fov.every(Number.isFinite), `nearest ${f1(near)} m, height ${f1(low)}, jump ${jump.toFixed(2)} m, car reaches ${(view * 100).toFixed(0)} % of the half width, ${(tallV * 100).toFixed(0)} % of the half height, fov ${fov.map(v => v.toFixed(0)).join("-")}`);
   }
+}
+// ── the grandstand model (tools/blender/grandstand.py): sound data, inside its plot, cheap enough for a phone ──
+{
+  const file = new URL("../../js/models/grandstand.js", import.meta.url), M = await import(file), n = M.V.length / 9;
+  const whole = (list, count) => list.length % 3 === 0 && list.every(i => Number.isInteger(i) && i >= 0 && i < count);
+  ok("grandstand indexes are in range", Number.isInteger(n) && Object.values(M.PARTS).every(p => whole(p, n)) && [M.PERSON, M.PERSON_LO].every(p => whole(p.i, p.v.length / 7)) && M.SEATS.length % 5 === 0 && M.V.every((v, k) => Number.isInteger(v) && (k % 9 !== 6 || v >= 0 && v < M.PALETTE.length)));
+  const out = Object.entries(M.PARTS).flatMap(([name, p]) => p.filter(i => { const [x, y, z] = M.V.slice(i * 9, i * 9 + 3); return x < -20 || x > 1020 || y < 340 || y > 1360 || z < 0 || z > (name === "flag" ? 1600 : 1400); }));
+  ok("grandstand stays on its plot: 3.4 to 13.6 m deep, 14 m high", !out.length, `${out.length} corners outside`);
+  ok("grandstand data under 60 KB", statSync(file).size < 60 * 1024, `${(statSync(file).size / 1024).toFixed(1)} KB`);
+  globalThis.window = {};                               // the builder needs no THREE, only somewhere for scenery-kit.js to look
+  const { buildStand } = await import("../../js/scenery-stand.js");
+  const tris = hi => { const B = { p: 0, i: [], get n() { return this.p; }, v() { return this.p++; } }; for (const [a, b] of [[-170, -20], [0, 160]]) buildStand({ a, b, side: -1, base: 16, hi, world: (s, d) => [s, 0, d], chunkAt: () => ({ solid: B }), shirts: ["#b5141b", "#d8d4ca"], seed: a }); return B.i.length / 3; };
+  const q1 = tris(true), q0 = tris(false); delete globalThis.window;
+  ok("grandstand within its triangles: 40,000 full, 20,000 light", q1 <= 40000 && q0 <= 20000, `${q1} and ${q0}`);
 }
 console.log(bad ? `\n${bad} FAILED` : "\nall passed"); process.exit(bad ? 1 : 0);

@@ -4,6 +4,7 @@
 // Per chunk: ground ribbon · solid parts · signs and crowds · trees · forest floor.
 import { rng, lin, mul, light, Build, canvas, DAY, setDay } from "./scenery-kit.js";
 import { VALLEY } from "./scenery-valley.js";
+import { buildStand } from "./scenery-stand.js";
 const THREE = window.THREE;
 
 /* ── textures, all drawn here ── */
@@ -125,7 +126,7 @@ const PARK = {
   shirts: ["#b5141b", "#b5141b", "#c92a24", "#9c1016", "#c8161d", "#d8d4ca", "#1d3f7e", "#d9ab12", "#2a2a2e", "#55565c", "#77797d"],
   seed: 1922, chunks: 24,
   // places taken by buildings and the bridge: [s0, s1, side (+1 right, -1 left)]
-  stands: [[-330, -190, -1], [-170, -20, -1], [0, 160, -1], [548, 612, -1], [1868, 1935, -1], [3585, 3650, -1], [4990, 5090, -1], [5102, 5170, -1]],
+  stands: [[-330, -190, -1], [-170, -20, -1, "main"], [0, 160, -1, "main"], [548, 612, -1], [1868, 1935, -1], [3585, 3650, -1], [4990, 5090, -1], [5102, 5170, -1]],
   pitSpan: [-300, 130], bridge: 3050, marks: ["Lesmo 2"],   // heavy braking that has no boards
   colours: { road: "#66625f", line: "#e4e2da", red: "#c5241f", white: "#e8e5dc", green: "#2f7a48", grass: "#707c33", grass2: "#66732f", runoff: "#87807a", gravel: "#ccae7c", forest: "#3d4a22" },
   tint: [0.92, 0.9, 0.82],                              // of the endless ground
@@ -330,14 +331,17 @@ export function createScenery(track, { quality = 1 } = {}) {
   }
 
   /* ── grandstands ── */
-  for (const [a, b, side] of STANDS) {
+  for (const [a, b, side, main] of STANDS) {
     const segs = Math.max(1, Math.round((b - a) / 14)), len = (b - a) / segs;
     let base = 0; for (let s = a; s <= b; s += 4) base = Math.max(base, (side > 0 ? T.wallR : T.wallL)[idx(Math.round(wrap(s) / T.step))]);
+    if (main) buildStand({ a, b, side, base, hi, world: at, chunkAt, shirts: Q.shirts, seed: Q.seed + a });   // the model in place of the plain blocks below
     for (let k = 0; k < segs; k++) {
       const s = a + k * len, c = chunkAt(s + len / 2), h = headingAt(s + len / 2), n = [-side * Math.sin(h), 0, -side * Math.cos(h)];
       const P = (u, off, y) => at(s + u * len, side * (base + off), y);
       if (!clear(P(0.5, 14, 0)[0], P(0.5, 14, 0)[2], 4)) continue;
       if (V && [0, 0.5, 1].some(u => [3.4, 13.4].some(o => !clear(P(u, o, 0)[0], P(u, o, 0)[2], 2)))) continue;
+      const shadow = () => { const p = P(0.5, 8, 0); splat(p[0] + away[0] * 6, p[2] + away[1] * 6, 8, 8, 0.5); };
+      if (main) { shadow(); continue; }
       const wall = light(CONCRETE, ...n);
       c.solid.quad(P(0, 3.4, 0), P(1, 3.4, 0), P(1, 3.4, 1.7), P(0, 3.4, 1.7), wall);
       c.solid.quad(P(0, 3.35, 1.45), P(1, 3.35, 1.45), P(1, 3.35, 1.75), P(0, 3.35, 1.75), light(V ? [WHITE, RED, WHITE, GREEN][k % 4] : k % 2 ? RED : GREEN, ...n));
@@ -353,7 +357,7 @@ export function createScenery(track, { quality = 1 } = {}) {
         c.solid.quad(P(u, 3.4, 0), P(u, 13, 0), P(u, 13, 8.6), P(u, 3.4, 1.7), mul(CONCRETE, 0.8));
         const p = P(u, 12.6, 0); c.solid.box(p[0], 5.8, p[2], 0.3, 11.6, 0.3, h, DARK);
       }
-      const p = P(0.5, 8, 0); splat(p[0] + away[0] * 6, p[2] + away[1] * 6, 8, 8, 0.5);
+      shadow();
     }
   }
 
