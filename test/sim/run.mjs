@@ -184,7 +184,8 @@ for (const [name, assists, dt] of [["steering help off", { steerHelp: false }, D
   ok("grandstand within its triangles: 40,000 full, 20,000 light", q1 <= 40000 && q0 <= 20000, `${q1} and ${q0}`);
 }
 // ── sculpted car models (tools/blender/one1.py and the other recipes, packed by carpack.py): checked once the file is there ──
-for (const id of ["one1", "murcielago", "p1gtr"]) {
+for (const id of ["one1", "murcielago", "p1gtr", "amggt"]) {
+  const high = id === "amggt" ? 1.36 : 1.3;                        // the AMG is a taller car: 1.354 m
   const file = new URL(`../../js/models/${id}.js`, import.meta.url); if (!existsSync(file)) continue;
   const { CAR, DATA } = await import(file), buf = gunzipSync(Buffer.from(DATA, "base64")), tris = { hi: 0, lo: 0 }, lo = [0, 0, 0], hi = [0, 0, 0]; let badIndex = 0, badNormal = 0, noMat = 0;
   for (const q of CAR.parts) {
@@ -202,7 +203,7 @@ for (const id of ["one1", "murcielago", "p1gtr"]) {
   }
   ok(`${id} model: indices in range, a material for every part`, CAR.parts.length > 0 && !badIndex && !noMat, `${badIndex} bad, ${noMat} without a material`);
   ok(`${id} model: normals are unit length`, !badNormal, `${badNormal} are not`);
-  ok(`${id} model: inside its length and width, on the road, under 1.30 m`, -lo[0] <= CAR.L / 2 + .02 && hi[0] <= CAR.L / 2 + .02 && hi[2] <= CAR.W / 2 + .02 && lo[1] >= -.001 && hi[1] <= 1.3, `x ${lo[0].toFixed(2)} to ${hi[0].toFixed(2)}, y ${lo[1].toFixed(3)} to ${hi[1].toFixed(2)}, half width ${hi[2].toFixed(2)}`);
+  ok(`${id} model: inside its length and width, on the road, under ${high.toFixed(2)} m`, -lo[0] <= CAR.L / 2 + .02 && hi[0] <= CAR.L / 2 + .02 && hi[2] <= CAR.W / 2 + .02 && lo[1] >= -.001 && hi[1] <= high, `x ${lo[0].toFixed(2)} to ${hi[0].toFixed(2)}, y ${lo[1].toFixed(3)} to ${hi[1].toFixed(2)}, half width ${hi[2].toFixed(2)}`);
   ok(`${id} model within its triangles: 45,000 full, 10,000 light`, tris.hi > 0 && tris.lo > 0 && tris.hi <= 45000 && tris.lo <= 10000, `${tris.hi} and ${tris.lo}`);
   ok(`${id} model under 700 KB`, statSync(file).size <= 700 * 1024, `${(statSync(file).size / 1024).toFixed(1)} KB`);
 }

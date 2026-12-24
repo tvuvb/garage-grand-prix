@@ -22,7 +22,7 @@ export const CARS = [
     blurb: "The least power and the most wing. Brake later than anyone, and carry the speed. Long straights hurt it; twisty tracks are where it wins.",
     phys: { mass: 1530, len: 4.57, wid: 1.90, base: 2.457, wf: .39, iz: 1.42, muF: 2.34, muR: 2.29, muX: 1.55, df: .00145, brk: 1.98, pw: 345, low: .42, top: 84, g1: 22, gears: 7, shift: .05,
       front: 0, hl: .110, apF: .110, apR: .125, slide: .72, hb: .66, tc: .92, spin: .30, loose: .03, angle: .55, pitchK: .0026, rollK: .0020, susp: 14, eye: [.50, 1.14, -.30] } },
-  { id: "amggt", name: "AMG GT 63 PRO", maker: "Mercedes-AMG", short: "AMG GT", year: 2025, colour: "#6d7176",
+  { id: "amggt", name: "AMG GT 63 PRO", maker: "Mercedes-AMG", short: "AMG GT", year: 2025, colour: "#a9adb2",
     facts: { power_hp: 612, weight_kg: 1940, drive: "AWD", zeroTo100: 3.2, top_kmh: 317, engine: "4.0 twin-turbo V8", torque_nm: 850, gears: 9, zeroTo200: 10.9, brake100_m: 32, redline_rpm: 7000,
       est: ["brake100_m", "redline_rpm"] },
     blurb: "Two tonnes with four driven wheels. It leaps off the line and never bites, but turn in too fast and it slides on, nose first.",
