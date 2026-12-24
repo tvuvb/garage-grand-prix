@@ -25,16 +25,19 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.63.0
       - run: timeout 90 npx playwright install chromium || timeout 240 npx playwright install chromium      # the download sometimes hangs
       - run: node test/screens/${{ matrix.check }}
-  deploy:
-    needs: [driving, screens]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+  build:
     runs-on: ubuntu-latest
-    permissions: { contents: read, pages: write, id-token: write }
-    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v7
       - run: node tools/build.mjs
       - uses: actions/upload-pages-artifact@v5
         with: { path: dist/offline }
+  deploy:      # its own job: if GitHub has a hiccup, "Re-run failed jobs" publishes the same upload again
+    needs: [driving, screens, build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v5
