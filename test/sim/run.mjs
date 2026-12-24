@@ -184,8 +184,8 @@ for (const [name, assists, dt] of [["steering help off", { steerHelp: false }, D
   ok("grandstand within its triangles: 40,000 full, 20,000 light", q1 <= 40000 && q0 <= 20000, `${q1} and ${q0}`);
 }
 // ── sculpted car models (tools/blender/one1.py and the other recipes, packed by carpack.py): checked once the file is there ──
-for (const id of ["one1", "murcielago", "p1gtr", "amggt"]) {
-  const high = id === "amggt" ? 1.36 : 1.3;                        // the AMG is a taller car: 1.354 m
+for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs"]) {
+  const high = { amggt: 1.36, gt3rs: 1.33 }[id] || 1.3;            // real heights: the AMG 1.354 m, the 911 with its wing 1.322 m
   const file = new URL(`../../js/models/${id}.js`, import.meta.url); if (!existsSync(file)) continue;
   const { CAR, DATA } = await import(file), buf = gunzipSync(Buffer.from(DATA, "base64")), tris = { hi: 0, lo: 0 }, lo = [0, 0, 0], hi = [0, 0, 0]; let badIndex = 0, badNormal = 0, noMat = 0;
   for (const q of CAR.parts) {

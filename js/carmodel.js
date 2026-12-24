@@ -5,19 +5,18 @@
 import { carById } from "./cars.js";
 const THREE = window.THREE;
 
-const PORSCHE = "german-porsche-911-gt3-rs-white-black-accents-2022-1";
 const RECORDS = {
-  gt3rs: { brand: "Porsche", model: "911", spec: "GT3 RS", color: "White", detail: "Black Accents", year: 2022, premium: true, gen: "992", level: "german", id: PORSCHE },
+  gt3rs: { brand: "Porsche", model: "911", spec: "GT3 RS", color: "White", detail: "Black Accents", year: 2022, premium: true, gen: "992", level: "german" },
   murcielago: { brand: "Lamborghini", model: "Murcielago", spec: "LP670-4SV", color: "Grey", detail: "Dark Steel W/ Orange Livery", year: "2009", level: "italian" },
   amggt: { brand: "Mercedes-Benz", model: "AMG", spec: "GT 63 Pro", color: "Grey", detail: "black wheels and black accents", finish: "Metallic", year: 2025, premium: true, level: "german" },
   p1gtr: { brand: "McLaren", model: "P1", spec: "GTR", color: "White", detail: "black lower body and roof, P1 GTR side graphics", finish: "Gloss", year: 2015, premium: true, level: "british" },
   one1: { brand: "Koenigsegg", model: "One:1", spec: "", color: "Grey", detail: "Black Accents", year: 2014, premium: true, level: "world" },
 };
 const PAINT = new Set(["paint", "two", "paint2v", "stripe", "side", "lower", "accent", "accent2", "orange"]);
-let porsche = null, outdoorEnv = null;
+let outdoorEnv = null;
 
 /* ── sculpted models ── */
-const MODELS = { one1: "./models/one1.js", murcielago: "./models/murcielago.js", p1gtr: "./models/p1gtr.js", amggt: "./models/amggt.js" }, packed = {};
+const MODELS = { one1: "./models/one1.js", murcielago: "./models/murcielago.js", p1gtr: "./models/p1gtr.js", amggt: "./models/amggt.js", gt3rs: "./models/gt3rs.js" }, packed = {};
 // if it can't be had, the car built from the garage engine stands in
 async function loadPacked(id) {
   if (typeof DecompressionStream !== "function") return;
@@ -36,11 +35,11 @@ async function loadPacked(id) {
 }
 
 export async function loadModels() {
-  const need = [["CAR_SPECS", "specs.js"], ["Car3D", "car3d.js"], ["Detail3D", "detail3d.js"]];
+  const need = [["CAR_SPECS", "specs.js"], ["Car3D", "car3d.js"]];
   for (const [name, file] of need) if (!window[name]) await new Promise((ok, no) => {
     const s = document.createElement("script"); s.src = new URL("../garage/" + file, import.meta.url).href; s.onload = ok; s.onerror = no; document.head.appendChild(s);
   });
-  [porsche] = await Promise.all([window.Detail3D.load(PORSCHE), ...Object.keys(MODELS).map(loadPacked)]);   // null if it can't load: the light model stands in
+  await Promise.all(Object.keys(MODELS).map(loadPacked));
 }
 
 /* ── merged geometry ── */
@@ -57,7 +56,7 @@ Merge.prototype.add = function (g, color, surf, opt = {}) {
       const flip = opt.flip ? -1 : 1;                       // turn a wheel to face the other side
       this.p.push(P.getX(v) * flip - (hub ? hub.cx || 0 : 0), P.getY(v) - (hub ? hub.cy || 0 : 0), P.getZ(v) * flip * zs - (hub ? hub.cz || 0 : 0));
       this.n.push(N.getX(v) * flip, N.getY(v), N.getZ(v) * flip);
-      this.c.push(color.r, color.g, color.b); if (opt.mirror && opt.mirror(P.getX(v), P.getY(v), P.getZ(v))) this.s.push(surf[0], surf[1], surf[2], -1); else this.s.push(...surf);
+      this.c.push(color.r, color.g, color.b); this.s.push(...surf);
       if (opt.ao) this.a.push(opt.ao[v], opt.carbon ? 255 : 0, opt.flake ? 255 : 0, 0);
       if (hub) { this.extra.aHub.push(hub.x, hub.y, hub.z); this.extra.aRot.push(opt.spin ? 1 : 0, hub.front ? 1 : 0); }
     }
@@ -105,17 +104,6 @@ function halos(list) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
-// the detailed Porsche: lift the lower corners of the rear bumper so the wide tyres show behind it
-function raise(g) {
-  const P = g.attributes.position, A = P.array.slice(), ease = t => (t = Math.max(0, Math.min(1, t)), t * t * (3 - 2 * t));
-  for (let i = 0; i < A.length; i += 3) {
-    const k = ease((-1.40 - A[i]) / 0.16) * ease((Math.abs(A[i + 2]) - 0.58) / 0.36), top = 0.62;
-    if (A[i + 1] < 0.2 && k > 0) { const z = Math.abs(A[i + 2]); if (z > 0.62) A[i + 2] = Math.sign(A[i + 2]) * (0.62 + (z - 0.62) * 0.12); }   // the flat floor stays between the tyres
-    else if (k > 0 && A[i + 1] < top) A[i + 1] = top - (top - A[i + 1]) * (1 - 0.40 * k);
-  }
-  const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.BufferAttribute(A, 3)); o.setAttribute("normal", g.attributes.normal); o.setIndex(g.index); return o;
-}
-
 // one stored part as a geometry; side -1 mirrors it across the car (and turns its triangles back the right way out)
 function piece(q, side) {
   let pos = q.pos, nor = q.nor, index = q.index;
@@ -153,52 +141,24 @@ function parts(id, lod) {
   const Car3D = window.Car3D, hi = lod === "hi";
   const look = Object.assign(Car3D.look(RECORDS[id]), { livery: null, number: null, side: null });       // graphics are part of the shape (car3d.js section 5b)
   if (packed[id]) return finish(key, Object.assign(sculpted(packed[id], lod), { look }));
-  const detailed = hi && id === "gt3rs" && porsche;
-  const paint = new Merge(), body = new Merge(), wheels = new Merge(true), cover = [];
-  const mat = slot => detailed ? Car3D.detailMat(slot, look) : Car3D.material(slot, look);
-  const addBody = (slot, g, tris) => {
+  const paint = new Merge(), body = new Merge(), wheels = new Merge(true);
+  const mat = slot => Car3D.material(slot, look);
+  const addBody = (slot, g) => {
     const m = mat(slot);
-    (hi && PAINT.has(slot) ? paint : body).add(g, m.color, surfOf(slot, m), { tris, mirror: detailed ? (x, y, z) => x > 0 && x < 1.3 && y > 0.86 && Math.abs(z) > 0.80 : null });   // door mirrors are left out of the driver's view
+    (hi && PAINT.has(slot) ? paint : body).add(g, m.color, surfOf(slot, m));
   };
-  let L, W, wsX, foot, glow = [];
-  if (detailed) {
-    L = porsche.L; W = porsche.W; wsX = -9; foot = 0.72;
-    const S = porsche.slots, T = S.tyre.attributes.position, box = [0, 1, 2, 3].map(() => new THREE.Box3()), p = new THREE.Vector3();
-    const quad = (x, z) => (x > 0 ? 0 : 2) + (z > 0 ? 0 : 1);
-    for (let i = 0; i < T.count; i++) { p.fromBufferAttribute(T, i); box[quad(p.x, p.z)].expandByPoint(p); }
-    const hubs = box.map((b, i) => { const c = b.getCenter(new THREE.Vector3()); return { x: c.x, y: c.y, z: c.z, cx: c.x, cy: c.y, cz: c.z, front: i < 2, r: (b.max.x - b.min.x) / 2 }; });
-    const G = S.glass.attributes.position; for (let i = 0; i < G.count; i++) wsX = Math.max(wsX, G.getX(i));
-    glow = [[-L / 2 - 0.02, 0.745, 0, 0.9, 0.1]];
-    for (const slot in S) {
-      const g = slot === "paint" || slot === "black" || slot === "dark" ? raise(S[slot]) : S[slot];
-      if (slot === "cover") { cover.push(g); continue; }
-      const whole = slot === "tyre" || slot === "rim" || slot === "disc" || slot === "caliper", reach = slot === "dark" ? 0.27 : slot === "steel" ? 0.11 : 0;
-      if (!whole && !reach) { addBody(slot, g); continue; }
-      const I = g.index.array, P = g.attributes.position, mine = [[], [], [], []], rest = [];
-      for (let t = 0; t < I.length / 3; t++) {
-        let x = 0, y = 0, z = 0;
-        for (let k = 0; k < 3; k++) { const v = I[t * 3 + k]; x += P.getX(v) / 3; y += P.getY(v) / 3; z += P.getZ(v) / 3; }
-        const q = quad(x, z), h = hubs[q];
-        if (whole || Math.hypot(x - h.x, y - h.y) < reach && Math.abs(z - h.z) < 0.12) mine[q].push(t); else rest.push(t);
-      }
-      const m = mat(slot);
-      mine.forEach((tris, q) => tris.length && wheels.add(g, m.color, surfOf(slot, m), { tris, hub: hubs[q], spin: slot !== "caliper" }));
-      if (rest.length) addBody(slot, g, rest);
-    }
-  } else {
-    const g = Car3D.geometry(look, lod, true);
-    L = g.L; W = g.W; wsX = g.wsX; foot = g.foot; glow = g.glow || [];
-    for (const slot in g.slots) {
-      if (!hi && slot === "shut") continue;
-      addBody(slot, g.slots[slot]);
-    }
-    for (const w of g.wheels) for (const slot in g.wheelSet) {
-      const m = mat(slot);
-      // wide rear tyres grow inwards: the outer face stays where it is
-      wheels.add(g.wheelSet[slot], m.color, surfOf(slot, m), { hub: { x: w.x, y: w.y, z: w.z - Math.sign(w.z) * w.r * 0.38 * (w.wide - 1), front: w.front }, flip: w.flip, wide: w.wide, spin: slot !== "caliper" });
-    }
+  const g = Car3D.geometry(look, lod, true);
+  const { L, W, wsX, foot } = g, glow = g.glow || [];
+  for (const slot in g.slots) {
+    if (!hi && slot === "shut") continue;
+    addBody(slot, g.slots[slot]);
   }
-  return finish(key, { paint: paint.geometry(), body: body.geometry(), wheels: wheels.geometry(), glow: halos(glow), cover, foot, L, W, wsX, look, detailed });
+  for (const w of g.wheels) for (const slot in g.wheelSet) {
+    const m = mat(slot);
+    // wide rear tyres grow inwards: the outer face stays where it is
+    wheels.add(g.wheelSet[slot], m.color, surfOf(slot, m), { hub: { x: w.x, y: w.y, z: w.z - Math.sign(w.z) * w.r * 0.38 * (w.wide - 1), front: w.front }, flip: w.flip, wide: w.wide, spin: slot !== "caliper" });
+  }
+  return finish(key, { paint: paint.geometry(), body: body.geometry(), wheels: wheels.geometry(), glow: halos(glow), cover: [], foot, L, W, wsX, look });
 }
 function finish(key, v) {
   // for the driver's view: height of the bonnet at the foot of the windscreen, and of the front wings
