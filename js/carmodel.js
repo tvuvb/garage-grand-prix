@@ -294,7 +294,7 @@ const CABINS = {
   gt3rs: { reach: 0.85, drop: 0.325, weave: 0, dash: 0.022, lip: "#F0B800", mark: "#F0B800", spoke: "#1c1d20", hood: 0.045, tall: 0.35, face: "#ffd23c" },
   amggt: { reach: 0.86, drop: 0.335, weave: 0, dash: 0.026, lip: "#B9BEC4", mark: "#D8DBDF", spoke: "#9a9fa5", hood: 0.020, wide: 0.17, tall: 0.50, face: "#e8eef5" },
   murcielago: { reach: 0.88, gap: 0.275, drop: 0.38, weave: 0, dash: 0.024, lip: "#F2690D", mark: "#F2690D", spoke: "#2a2c30", hood: 0.030, wide: 0.24, face: "#ff8a2c" },
-  p1gtr: { reach: 0.86, drop: 0.345, weave: 1, dash: 0.022, lip: "#C8161D", mark: "#C8161D", spoke: "#141518", yoke: 1, hood: 0.0, face: "#5be08a" },
+  p1gtr: { reach: 0.86, drop: 0.345, weave: 1, dash: 0.022, lip: "#F2690D", mark: "#F2690D", spoke: "#141518", yoke: 1, hood: 0.0, face: "#5be08a" },
 };
 const T0 = Math.tan(35 * Math.PI / 180);                       // half height of the view the cockpit is drawn for (70 degrees)
 function cabinTexture(weave) {
