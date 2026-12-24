@@ -27,9 +27,10 @@ export function createHud(root) {
     put(brake, Math.round(p.brake * 25) / 25, v => { brake.style.transform = `scaleY(${v})`; });
     put(gas, Math.round(p.throttle * 25) / 25, v => { gas.style.transform = `scaleY(${v})`; });
     if ((since += dt) < 0.25 || rows.length < 2) return; since = 0;
-    // gaps in seconds to the player: distance over the speed of whoever is behind
+    // gaps in seconds to the player: distance over the player's average speed so far, so they always grow down the list
+    const pace = Math.max(20, p.sim.dist / Math.max(r.time, 1));
     r.order.forEach((c, i) => {
-      const w = rows[i], d = c.sim.dist - p.sim.dist, t = Math.abs(d) / Math.max(12, (d > 0 ? p : c).speed);
+      const w = rows[i], t = Math.abs(c.sim.dist - p.sim.dist) / pace;
       put(w.pos, i + 1, v => { w.pos.textContent = v; });
       put(w.name, c.spec.short, v => { w.name.innerHTML = esc(v); w.dot.style.background = c.spec.accent || c.spec.colour; w.li.classList.toggle("me", c.isPlayer); });
       put(w.gap, c.isPlayer ? "" : r.time < 1 ? "" : c.finished ? "Finished" : t > 60 ? "1 min" : t.toFixed(1) + " s", v => { w.gap.textContent = v; });
