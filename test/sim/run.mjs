@@ -169,19 +169,25 @@ for (const [name, assists, dt] of [["steering help off", { steerHelp: false }, D
     ok(`camera ${mode} ${aspect < 1 ? "portrait" : "landscape"}`, near > .5 && low > .7 && jump < .6 && view < .98 && tallV < 1.02 && fov.every(Number.isFinite), `nearest ${f1(near)} m, height ${f1(low)}, jump ${jump.toFixed(2)} m, car reaches ${(view * 100).toFixed(0)} % of the half width, ${(tallV * 100).toFixed(0)} % of the half height, fov ${fov.map(v => v.toFixed(0)).join("-")}`);
   }
 }
-// ── the grandstand model (tools/blender/grandstand.py): sound data, inside its plot, cheap enough for a phone ──
+// ── the grandstand models (tools/blender/grandstand.py and tribune.py): sound data, inside their plot, cheap enough for a phone ──
 {
-  const file = new URL("../../js/models/grandstand.js", import.meta.url), M = await import(file), n = M.V.length / 9;
-  const whole = (list, count) => list.length % 3 === 0 && list.every(i => Number.isInteger(i) && i >= 0 && i < count);
-  ok("grandstand indexes are in range", Number.isInteger(n) && Object.values(M.PARTS).every(p => whole(p, n)) && [M.PERSON, M.PERSON_LO].every(p => whole(p.i, p.v.length / 7)) && M.SEATS.length % 5 === 0 && M.V.every((v, k) => Number.isInteger(v) && (k % 9 !== 6 || v >= 0 && v < M.PALETTE.length)));
-  const out = Object.entries(M.PARTS).flatMap(([name, p]) => p.filter(i => { const [x, y, z] = M.V.slice(i * 9, i * 9 + 3); return x < -20 || x > 1020 || y < 340 || y > 1360 || z < 0 || z > (name === "flag" ? 1600 : 1400); }));
-  ok("grandstand stays on its plot: 3.4 to 13.6 m deep, 14 m high", !out.length, `${out.length} corners outside`);
-  ok("grandstand data under 60 KB", statSync(file).size < 60 * 1024, `${(statSync(file).size / 1024).toFixed(1)} KB`);
   globalThis.window = {};                               // the builder needs no THREE, only somewhere for scenery-kit.js to look
-  const { buildStand } = await import("../../js/scenery-stand.js");
-  const tris = hi => { const B = { p: 0, i: [], get n() { return this.p; }, v() { return this.p++; } }; for (const [a, b] of [[-170, -20], [0, 160]]) buildStand({ a, b, side: -1, base: 16, hi, world: (s, d) => [s, 0, d], chunkAt: () => ({ solid: B }), shirts: ["#b5141b", "#d8d4ca"], seed: a }); return B.i.length / 3; };
-  const q1 = tris(true), q0 = tris(false); delete globalThis.window;
-  ok("grandstand within its triangles: 40,000 full, 20,000 light", q1 <= 40000 && q0 <= 20000, `${q1} and ${q0}`);
+  const { buildStand } = await import("../../js/scenery-stand.js"), { PERSON, PERSON_LO } = await import("../../js/models/grandstand.js");
+  const whole = (list, count) => list.length % 3 === 0 && list.every(i => Number.isInteger(i) && i >= 0 && i < count);
+  ok("spectator indexes are in range", [PERSON, PERSON_LO].every(p => whole(p.i, p.v.length / 7)));
+  for (const [name, id, kind, deep, tall, kb, spans, most, light] of [
+    ["grandstand", "grandstand", "main", 1360, 1400, 60, [[-170, -20], [0, 160]], 40000, 20000],
+    ["open stands", "tribune", "open", 1170, 780, 40, [[-330, -190], [548, 612], [1868, 1935], [3585, 3650], [4990, 5090], [5102, 5170]], 50000, 25000]]) {
+    const file = new URL(`../../js/models/${id}.js`, import.meta.url), M = await import(file), stride = 8 + (M.SUNS?.length || 1), n = M.V.length / stride;
+    ok(`${name}: indexes are in range`, Number.isInteger(n) && Object.values(M.PARTS).every(p => whole(p, n)) && M.SEATS.length % (stride - 4) === 0 && M.V.every((v, k) => Number.isInteger(v) && (k % stride !== 6 || v >= 0 && v < M.PALETTE.length)));
+    const out = Object.entries(M.PARTS).flatMap(([part, p]) => p.filter(i => { const [x, y, z] = M.V.slice(i * stride, i * stride + 3); return x < -20 || x > 1020 || y < 340 || y > deep || z < 0 || z > tall + (part === "flag" ? 200 : 0); }));
+    ok(`${name}: stays on its plot, 3.4 to ${deep / 100} m deep, ${tall / 100} m high`, !out.length, `${out.length} corners outside`);
+    ok(`${name}: data under ${kb} KB`, statSync(file).size < kb * 1024, `${(statSync(file).size / 1024).toFixed(1)} KB`);
+    const tris = hi => { const B = { p: 0, bad: 0, i: [], get n() { return this.p; }, v(x, y, z, c) { if (![x, y, z, ...c].every(Number.isFinite)) this.bad++; return this.p++; } }; for (const [a, b] of spans) buildStand({ a, b, side: -1, base: 16, hi, world: (s, d) => [s, 0, d], chunkAt: () => ({ solid: B }), shirts: ["#b5141b", "#d8d4ca"], seed: a, kind }); return B.bad ? Infinity : B.i.length / 3; };
+    const q1 = tris(true), q0 = tris(false);
+    ok(`${name}: within ${most} triangles, ${light} on light graphics`, q1 <= most && q0 <= light, `${q1} and ${q0}`);
+  }
+  delete globalThis.window;
 }
 // ── sculpted car models (tools/blender/one1.py and the other recipes, packed by carpack.py): checked once the file is there ──
 for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs"]) {

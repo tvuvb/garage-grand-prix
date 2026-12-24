@@ -5,11 +5,12 @@
 
 Axes: x along the lap (0..10), y away from the track measured from the barrier line, z up, metres.
 """
-import math, random, sys
+import sys
 from pathlib import Path
 import bpy
 from mathutils import Vector
-from mathutils.bvhtree import BVHTree
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from standkit import parts, face, along, box, flag, sun_dirs, tree, bake, pack, js, write, glb
 
 PALETTE = [0xc4bba6, 0xe2dccb, 0xaaa18f, 0xf0ece2, 0xb8161c, 0x1f7a43, 0x2b2d36, 0x6f93ad, 0xb8161c, 0x8b98a8, 0x3b3e45, 0xbdbcb6, 0xe6e0d0, 0x1f8a48, 0xf4f2ea, 0xc8161d, 0xb0907a, 0x57504a]
 CONC, PALE, RISER, WHITE, RED, GREEN, DARK, GLASS, BAND, SEAT, RAIL, ROOF, RIB, FGREEN, FWHITE, FRED, BRICK, INNER = range(18)   # BAND: the game paints it red or green
@@ -28,27 +29,7 @@ def roof(y):
         if y <= b: return za + (zb - za) * max(0, y - a) / (b - a)
     return ROOFLINE[-1][1]
 
-parts = {k: [] for k in ("bay", "bayTrim", "start", "end", "flag")}
-
-def face(part, pts, col, out):
-    """a flat polygon; `out` points to the side it is seen from"""
-    p = [Vector(q) for q in pts]
-    n = Vector((0, 0, 0))
-    for i in range(len(p)): n += p[i].cross(p[(i + 1) % len(p)])
-    n.normalize()
-    if n.dot(Vector(out)) < 0: p.reverse(); n.negate()
-    parts[part].append((p, n, col))
-
-def along(part, a, b, col, out, cuts=(0, 10)):
-    """a strip along x between the (y, z) points a and b"""
-    for x0, x1 in zip(cuts, cuts[1:]):
-        face(part, [(x0, *a), (x1, *a), (x1, *b), (x0, *b)], col, (0, *out))
-
-def box(part, x0, x1, y0, y1, z0, z1, col, sides="f b l r t"):
-    f = {"f": ([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], (0, -1, 0)), "b": ([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], (0, 1, 0)),
-         "l": ([(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)], (-1, 0, 0)), "r": ([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], (1, 0, 0)),
-         "t": ([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], (0, 0, 1)), "u": ([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], (0, 0, -1))}
-    for s in sides.split(): face(part, f[s][0], col, f[s][1])
+parts.update({k: [] for k in ("bay", "bayTrim", "start", "end", "flag")})
 
 def pierced(part, y, out, x0, x1, levels, holes, depth, wall=CONC):
     """a wall facing `out` (±1 in y) with recessed openings: holes = [(xa, xb, za, zb, colour)]"""
@@ -165,14 +146,8 @@ def endwall(part, x, s):
 endwall("start", 0, -1)
 endwall("end", 10, 1)
 
-# ── a flag on the roof edge: green, white, red, with a slight wave ──
-box("flag", 4.97, 5.03, F + 0.02, F + 0.08, FZ + 0.4, FZ + 2.3, RAIL, "f l r")
-wave = [0, 0.11, 0.08, -0.05, -0.08, 0.01, 0.07]
-for k in range(6):
-    a, b = 5.03 + k * 0.3, 5.03 + (k + 1) * 0.3
-    da, db = -0.05 * k / 6, -0.05 * (k + 1) / 6
-    face("flag", [(a, F + 0.05 + wave[k], FZ + 1.25 + da), (b, F + 0.05 + wave[k + 1], FZ + 1.25 + db), (b, F + 0.05 + wave[k + 1], FZ + 2.25 + db), (a, F + 0.05 + wave[k], FZ + 2.25 + da)],
-         (FGREEN, FWHITE, FRED)[k // 2], (0, -1, 0))
+# ── a flag on the roof edge ──
+flag("flag", F + 0.05, FZ + 0.4, (FGREEN, FWHITE, FRED), RAIL)
 
 # ── spectators: seated, facing the track; material 0 shirt, 1 face, 2 hair or cap ──
 def person(pts, tris):
@@ -196,77 +171,19 @@ PERSON_LO = person([(-.27, 0, .12), (.27, 0, .12), (.25, .02, .7), (-.25, .02, .
                    [((0, 1, 2), 0), ((0, 2, 3), 0), ((4, 5, 6), 1), ((4, 6, 7), 1)])
 
 # ── baking ──
-rnd = random.Random(1922)
-def cosine_dirs(n):
-    d = []
-    for i in range(n):
-        u, v = (i + rnd.random()) / n, (i * 0.6180339887) % 1
-        r, a = math.sqrt(u), v * 2 * math.pi
-        d.append((r * math.cos(a), r * math.sin(a), math.sqrt(1 - u)))
-    return d
-AO_DIRS = cosine_dirs(64)
-SUN_DIRS = [(SUN + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * 0.035).normalized() for _ in range(12)]
-
-def tree(sets):
-    """sets = [(part, shift along x)] plus the ground"""
-    verts, polys = [], []
-    def add(p): polys.append(list(range(len(verts), len(verts) + len(p)))); verts.extend(p)
-    for name, dx in sets:
-        for p, _, _ in parts[name]: add([q + Vector((dx, 0, 0)) for q in p])
-    add([Vector(q) for q in ((-60, -40, -0.02), (70, -40, -0.02), (70, 60, -0.02), (-60, 60, -0.02))])
-    return BVHTree.FromPolygons(verts, polys)
-
-def bake(t, p, n):
-    a = n.orthogonal().normalized(); b = n.cross(a)
-    o = p + n * 0.02
-    open_ = 0.0
-    for x, y, z in AO_DIRS:
-        hit = t.ray_cast(o, a * x + b * y + n * z, 9.0)
-        open_ += 1.0 if hit[0] is None else (hit[3] / 9.0) ** 2       # near things shade most
-    sun = sum(t.ray_cast(o, d, 80.0)[0] is None for d in SUN_DIRS) / len(SUN_DIRS)
-    return round(255 * open_ / len(AO_DIRS)), round(255 * sun)
-
+SUNS = [sun_dirs(SUN)]
 around = [("bay", 0), ("bay", -10), ("bay", 10)]
 trees = {"bay": tree(around + [("bayTrim", 0)]), "start": tree([("bay", 0), ("bay", 10), ("start", 0)]), "end": tree([("bay", 0), ("bay", -10), ("end", 0)])}
 trees["bayTrim"] = trees["flag"] = trees["bay"]
 
-verts, index, lists = [], {}, {}
-for name, faces in parts.items():
-    me = bpy.data.meshes.new(name)
-    pts, polys = [], []
-    for p, _, _ in faces: polys.append(list(range(len(pts), len(pts) + len(p)))); pts.extend(p)
-    me.from_pydata(pts, [], polys)
-    me.update()
-    out = lists[name] = []
-    for tri in me.loop_triangles:
-        p, n, col = faces[tri.polygon_index]
-        mid = sum(p, Vector()) / len(p)
-        ids = []
-        for vi in tri.vertices:
-            q = Vector(pts[vi])
-            inward = mid - q                              # sample just inside the face, never on its edge
-            s = q + inward.normalized() * min(0.12, inward.length)
-            ao, sun = bake(trees[name], s, n)
-            key = (*(round(c * 100) for c in q), *(round(c * 127) for c in n), col, ao, sun)
-            if key not in index: index[key] = len(verts); verts.append(key)
-            ids.append(index[key])
-        out.extend(ids)
-    if "--glb" in sys.argv:
-        for i, c in enumerate(PALETTE):
-            m = bpy.data.materials.get(f"p{i}") or bpy.data.materials.new(f"p{i}")
-            m.diffuse_color = (*(((c >> s & 255) / 255) ** 2.2 for s in (16, 8, 0)), 1)
-            me.materials.append(m)
-        for poly, (_, _, col) in zip(me.polygons, faces): poly.material_index = col
-        bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, me))
-
+verts, lists = pack(trees, SUNS, PALETTE)
 seats, front = [], Vector((0, -0.92, 0.39)).normalized()
 for i in range(ROWS):
     for k in range(14):
         p = Vector((0.95 + k * 0.623, Y0 + i * RUN + 0.36, Z0 + i * RISE))
-        ao, sun = bake(trees["bay"], p + Vector((0, -0.12, 0.8)), front)
+        ao, sun = bake(trees["bay"], p + Vector((0, -0.12, 0.8)), front, SUNS)
         seats += [*(round(c * 100) for c in p), ao, sun]
 
-def js(a): return "[" + ",".join(map(str, a)) + "]"
 text = ("// GENERATED by tools/blender/grandstand.py: do not edit.\n"
         "// V: 9 numbers a vertex: x y z (cm), normal (127 = 1), palette index, occlusion, sun (255 = open). SEATS: x y z occlusion sun.\n"
         "// PERSON: 7 numbers a vertex: x y z, normal, material (0 shirt, 1 face, 2 hair or cap).\n"
@@ -276,9 +193,6 @@ text = ("// GENERATED by tools/blender/grandstand.py: do not edit.\n"
         f"export const SEATS = {js(seats)};\n"
         f"export const PERSON = {{ v: {js(PERSON[0])}, i: {js(PERSON[1])} }};\n"
         f"export const PERSON_LO = {{ v: {js(PERSON_LO[0])}, i: {js(PERSON_LO[1])} }};\n")
-(Path(__file__).resolve().parents[2] / "js/models/grandstand.js").write_text(text)
+write("grandstand.js", text)
 print(len(verts), "vertices,", {k: len(v) // 3 for k, v in lists.items()}, "triangles,", len(seats) // 5, "seats,", len(text), "bytes")
-if "--glb" in sys.argv:
-    for o in list(bpy.context.scene.collection.all_objects):
-        if o.name not in parts: bpy.data.objects.remove(o)
-    bpy.ops.export_scene.gltf(filepath=str(Path(sys.argv[sys.argv.index("--glb") + 1]).resolve()), export_yup=True)
+glb()

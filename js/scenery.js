@@ -334,14 +334,15 @@ export function createScenery(track, { quality = 1 } = {}) {
   for (const [a, b, side, main] of STANDS) {
     const segs = Math.max(1, Math.round((b - a) / 14)), len = (b - a) / segs;
     let base = 0; for (let s = a; s <= b; s += 4) base = Math.max(base, (side > 0 ? T.wallR : T.wallL)[idx(Math.round(wrap(s) / T.step))]);
-    if (main) buildStand({ a, b, side, base, hi, world: at, chunkAt, shirts: Q.shirts, seed: Q.seed + a });   // the model in place of the plain blocks below
+    const kind = main || (V ? null : "open");
+    if (kind) buildStand({ a, b, side, base, hi, world: at, chunkAt, shirts: Q.shirts, seed: Q.seed + a, kind });   // a model in place of the plain blocks below
     for (let k = 0; k < segs; k++) {
       const s = a + k * len, c = chunkAt(s + len / 2), h = headingAt(s + len / 2), n = [-side * Math.sin(h), 0, -side * Math.cos(h)];
       const P = (u, off, y) => at(s + u * len, side * (base + off), y);
       if (!clear(P(0.5, 14, 0)[0], P(0.5, 14, 0)[2], 4)) continue;
       if (V && [0, 0.5, 1].some(u => [3.4, 13.4].some(o => !clear(P(u, o, 0)[0], P(u, o, 0)[2], 2)))) continue;
       const shadow = () => { const p = P(0.5, 8, 0); splat(p[0] + away[0] * 6, p[2] + away[1] * 6, 8, 8, 0.5); };
-      if (main) { shadow(); continue; }
+      if (kind) { shadow(); continue; }
       const wall = light(CONCRETE, ...n);
       c.solid.quad(P(0, 3.4, 0), P(1, 3.4, 0), P(1, 3.4, 1.7), P(0, 3.4, 1.7), wall);
       c.solid.quad(P(0, 3.35, 1.45), P(1, 3.35, 1.45), P(1, 3.35, 1.75), P(0, 3.35, 1.75), light(V ? [WHITE, RED, WHITE, GREEN][k % 4] : k % 2 ? RED : GREEN, ...n));

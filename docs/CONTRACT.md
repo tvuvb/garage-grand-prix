@@ -45,6 +45,7 @@ Pitch +nose up, roll + leans right.
 ## Scenery (js/scenery.js)
 `createScenery(track, {quality:0|1}) -> { group, update(camera, time), sun: DirectionalLight, setLights(n 0..5) (start gantry red lights, 5 = all on, 0 = out), sky, fog }`
 Monza's main grandstand (`PARK.stands` marked "main") is a model: `tools/blender/grandstand.py` (bpy; see its docstring) writes `js/models/grandstand.js`: integers, 9 per vertex (position cm, normal, palette index, baked occlusion and sun), index lists per part (`bay` 10 m long, `bayTrim` for quality 1, `start`, `end`, `flag`), seats and two spectator meshes.
+The other six stands use the smaller open one: `tools/blender/tribune.py` writes `js/models/tribune.js` in the same layout, with four baked suns instead of one because those stands face different ways. `tools/blender/standkit.py` holds what both recipes share.
 `js/scenery-stand.js` lays the bays into the chunks' solid geometry (no extra draw calls), lights them and seats a random crowd. Edit the recipe and run it again; never edit the data by hand.
 
 ## Car models (js/carmodel.js)
