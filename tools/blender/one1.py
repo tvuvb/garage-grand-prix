@@ -5,41 +5,16 @@
 
 Sizes are the real ones (4.50 x 2.06 x 1.15 m, wheelbase 2.662 m); the shapes were drawn by eye from photos.
 """
-import json, multiprocessing, sys
+import sys
 from pathlib import Path
 import bpy                                                        # first: mathutils comes with it
 import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from carkit import *
-import carpack
 
 L, W = 4.5, 2.06
 FX, RX, FR, RR = 1.32, -1.342, 0.334, 0.3575                      # axles and tyre radii
 AF, AR = 0.374, 0.396                                             # wheel arch radii
-
-# ── cage: a top grid (nose to tail, centre to shoulder) with a skirt hanging from its edge; the 4th number is how far down the skirt ──
-def cage(I, J, K, top, skirt):
-    ids, V, F = {}, [], []
-    def node(key, p, u, sg):
-        if key not in ids: ids[key] = len(V); V.append([p[0], p[1], p[2] * sg, u])
-        return ids[key]
-    ring = [(0, j) for j in range(J)] + [(i, J) for i in range(I)] + [(I, j) for j in range(J, -1, -1)]
-    for i in range(I + 1):
-        for j in range(-J, J + 1): node((i, j), top(i, abs(j)), 0, 1 if j >= 0 else -1)
-    for i in range(I):
-        for j in range(-J, J): F.append([ids[i, j], ids[i, j + 1], ids[i + 1, j + 1], ids[i + 1, j]])
-    for sg in (1, -1):
-        def at(n, k):
-            i, j = ring[n]; return ids[i, sg * j] if k == 0 else node(("s", i, sg * j, k), skirt(i, j, k), k, sg)
-        for n in range(len(ring) - 1):
-            for k in range(K): q = [at(n, k), at(n, k + 1), at(n + 1, k + 1), at(n + 1, k)]; F.append(q if sg > 0 else q[::-1])
-    return np.array(V, float), F
-def shell(V, F, level, slot):
-    V = fit(V, F)
-    for _ in range(level): V, F = subdivide(V, F)
-    T = np.array([[f[0], f[1], f[2]] for f in F] + [[f[0], f[2], f[3]] for f in F]); m = Mesh(V[:, :3], None, T, slot, V[:, 3])
-    if (m.N[:, 1].sum()) < 0: m.T = m.T[:, ::-1]; m.N = -m.N
-    m = m.take(m.P[m.T][:, :, 2].min(1) > -1e-6); c = abs(m.P[:, 2]) < 1e-6; m.P[c, 2] = 0; m.N[c, 2] = 0; m.N = unit(m.N); return m
 
 # ── lower body ──
 XS = [2.17, 2.03, 1.82, 1.58, 1.32, 1.06, .78, .46, .12, -.22, -.56, -.88, -1.12, -1.342, -1.57, -1.80, -2.0, -2.16]
@@ -98,20 +73,8 @@ TAILL = smooth_loop([(.575, .755), (.61, .785), (.80, .772), (.865, .745), (.88,
 GRILLE = smooth_loop([(0, .765), (.33, .765), (.44, .745), (.49, .69), (.47, .60), (.40, .545), (.30, .53), (0, .53), (-.30, .53), (-.40, .545), (-.47, .60), (-.49, .69), (-.44, .745), (-.33, .765)], 4)
 STRIPE = curve([(1.05, .35), (1.5, .275), (2.1, .185), (2.3, .172)])
 
-side = lambda poly, x0=-9, x1=9: lambda P: np.maximum.reduce([sdf(poly, P[:, 0], P[:, 1]), .6 - P[:, 2], x0 - P[:, 0], P[:, 0] - x1])
-above = lambda poly, y=.40: lambda P: np.maximum(sdf(poly, P[:, 0], P[:, 2]), y - P[:, 1])
-front = lambda poly, x=1.6: lambda P: np.maximum(sdf(poly, P[:, 2], P[:, 1]), x - P[:, 0])
-back = lambda poly, x=-1.7: lambda P: np.maximum(sdf(poly, P[:, 2], P[:, 1]), P[:, 0] - x)
-def arch(x0, y0, R): return lambda P: np.maximum(np.where(P[:, 1] > y0, np.hypot(P[:, 0] - x0, P[:, 1] - y0), abs(P[:, 0] - x0)) - R, .55 - P[:, 2])
-move = lambda *d: lambda P, N: np.tile(np.array(d, float), (len(P), 1))
 DOORX, DOORXR = curve([(.23, .50), (.27, .62), (.33, .70), (.42, .727), (.60, .738), (.80, .742)]), curve([(.48, -.24), (.54, -.29), (.62, -.345), (.70, -.36), (.80, -.30)])
 LINEY, HOODY = curve([(.985, .478), (.37, .594), (-.38, .716), (-.93, .769)]), curve([(0, .418), (.3, .42), (.5, .418), (.7, .425), (.93, .47)])
-
-def band(m, g, half, slot, where, size, only=None):                 # a thin line of even width along g = 0
-    f = lambda sg: lambda P: np.where(where(P), g(P) + sg * half, 1.)
-    m.cut(lambda P: g(P) + half, size=size); m.cut(lambda P: g(P) - half); c = np.c_[m.mid(), np.zeros(len(m.T))]; h = (abs(g(c)) < half) & where(c)
-    if only: h &= np.isin(m.S, only)
-    m.S[h] = slot
 
 def bodywork():
     b = shell(*cage(len(XS) - 1, 6, 5, btop, bskirt), 2, "paint"); clean = Mesh(b.P, b.N, b.T, b.S, b.U)
@@ -154,14 +117,6 @@ def canopy():
     return c.clean(), smooth
 
 # ── parts bolted on ──
-def finder(*meshes):
-    from mathutils.bvhtree import BVHTree
-    P, T = [], []
-    for m in meshes: T += (m.T + sum(map(len, P))).tolist(); P.append(m.P)
-    tree = BVHTree.FromPolygons(np.vstack(P).tolist(), T)
-    def ray(o, d): p, n, _, _ = tree.ray_cast(list(map(float, o)), d); return np.array(p) if p else None
-    return ray
-
 def text(word, size, place, slots):                                 # letters as flat shapes; place(u, v) puts them on the car
 
     cu = bpy.data.curves.new("t", "FONT"); cu.body = word; cu.size = size; cu.offset = .018 * size; cu.resolution_u = 2; ob = bpy.data.objects.new("t", cu); me = ob.to_mesh(); me.calc_loop_triangles()
@@ -241,50 +196,10 @@ def wheel(R, w, hi):                                               # about the h
         m.add(flat(outward(grid([[(r * np.cos(t), r * np.sin(t), q) for r, q in ((.115, z - .155), (.115, z - .082), (.150, z - .072), (.208, z - .082), (.208, z - .155))] for t in a], "caliper", closed=True, caps=True))))
     return m
 
-# ── soft shade: how much of the sky each point sees ──
-def shade(meshes, solid):
-    from mathutils import Vector
-    from mathutils.bvhtree import BVHTree
-    P, T, n = [], [], 0
-    for m in solid: P.append(m.P); T.append(m.T + n); n += len(m.P)
-    P.append(np.array([[-9, 0, -9], [9, 0, -9], [9, 0, 9], [-9, 0, 9]])); T.append(np.array([[0, 1, 2], [0, 2, 3]]) + n); tree = BVHTree.FromPolygons(np.vstack(P).tolist(), np.vstack(T).tolist())
-    k = np.arange(48) + .5; r, t = np.sqrt(k / 48), np.pi * (1 + 5 ** .5) * k; D = np.c_[r * np.cos(t), r * np.sin(t), np.sqrt(1 - k / 48)]; out = []
-    for m in meshes:
-        ao = np.zeros(len(m.P))
-        for i, (p, nn) in enumerate(zip(m.P, m.N)):
-            a = unit(np.cross(nn, [0, 1, .1] if abs(nn[1]) < .9 else [1, 0, 0])); q = np.c_[a, np.cross(nn, a), nn]; o = Vector(p + nn * .004); see = 0
-            for d in (D @ q.T).tolist():
-                h, _, _, dist = tree.ray_cast(o, Vector(d), 3.0); see += 1 if h is None else min(1, dist / 1.6) * (.6 if h.y < 1e-4 else .35)
-            ao[i] = see / 48
-        out.append(np.clip(ao / .93, 0, 1))
-    return out
-flipz = lambda m: Mesh(m.P * [1, 1, -1], m.N * [1, 1, -1], m.T[:, ::-1], m.S)
-shift = lambda m, *d: Mesh(m.P + np.array(d), m.N, m.T, m.S)
-
 MATS = {"paint": dict(c="#8E949B", r=.34, m=.62, paint=1, flake=1), "carbon": dict(c="#131417", r=.40, m=.05, carbon=1), "black": dict(c="#0b0c0e", r=.38, m=.05), "dark": dict(c="#050506", r=.9, m=0), "mesh": dict(c="#0c0d0f", r=.6, m=.2),
     "glass": dict(c="#0A1420", r=.07, m=.12), "orange": dict(c="#F2690D", r=.4, m=0, paint=1), "white": dict(c="#eeeeec", r=.5, m=0), "tyre": dict(c="#17181A", r=.85, m=0), "rim": dict(c="#26282c", r=.34, m=.35, carbon=1), "steel": dict(c="#B9BEC4", r=.24, m=1),
     "disc": dict(c="#6a6e73", r=.35, m=.85), "caliper": dict(c="#F2690D", r=.35, m=.1), "lamp": dict(c="#ffffff", r=.1, m=0), "tail": dict(c="#8e0a10", r=.25, m=.1), "tail2": dict(c="#d4141c", r=.2, m=.1), "mirror": dict(c="#17181b", r=.35, m=.05), "cover": dict(c="#dce8f0", r=.05, m=0)}
 
-def view(parts, path):                                             # plain JSON for a quick look while shaping
-    out = []
-    for m, one in parts:
-        for s in sorted(set(m.S)): q = m.take(m.S == s); out.append(dict(s=s, one=one, P=np.round(q.P, 4).ravel().tolist(), N=np.round(q.N, 3).ravel().tolist(), T=q.T.ravel().tolist()))
-    json.dump(out, open(path, "w"))
-
 if __name__ == "__main__":
-    b, cover, clean = bodywork(); c, roof = canopy(); ex, fine, one = extras(clean, roof); print("raw", len(b.T), len(c.T), len(ex.T), len(one.T))
-    hubs = dict(f=[FX, FR, .85], r=[RX, RR, .825])
-    global make
-    def make(lod):
-        hi = lod == "hi"; B, C, X = (simplify(b, 11000, line=6), simplify(c, 1800), Mesh().add(ex).add(fine)) if hi else (simplify(b, 2000, .06, 1.2, .3), simplify(c, 420, .06, 1.2, .3), simplify(ex, 1000, .08, 1.9, -.2)); out = []
-        wf, wr = wheel(FR, .265, hi), wheel(RR, .345, hi); wh = [shift(wf, *hubs["f"]), shift(wr, *hubs["r"])]
-        body = Mesh().add(B).add(C).add(X); solid = [body, flipz(body)] + wh + [flipz(q) for q in wh]; ao = shade([body, one] + wh, solid)
-        seen = np.array([ao[0][t].max() > .02 for t in body.T]); body = Mesh(body.P, body.N, body.T[seen], body.S[seen])   # what nobody can see is left out
-        for at, sym, m, a in [("body", 1, body, ao[0]), ("wf", 0, wf, ao[2]), ("wr", 0, wr, ao[3])] + ([("body", 0, one, ao[1]), ("body", 1, cover, np.ones(len(cover.P)))] if hi else []):
-            for s in sorted(set(m.S)): u, inv = np.unique(m.T[m.S == s], return_inverse=True); out.append(dict(lod=lod, at=at, slot=s, sym=sym, pos=np.maximum(m.P[u], [-9, -9, 0 if sym else -9]), nor=m.N[u], ao=a[u] * 0 + 1 if s in ("tail", "tail2", "lamp", "white") else a[u], tri=inv.reshape(-1, 3)))
-        print(lod, "body", 2 * len(B.T), "canopy", 2 * len(C.T), "parts", 2 * len(X.T), "wheel", len(wf.T), "seen", 2 * len(body.T), flush=True)
-        if "--view" in sys.argv: view([(body, 0), (one, 1), (cover, 0), (wh[0], 0), (wh[1], 0)], sys.argv[sys.argv.index("--view") + 1] + ("" if hi else ".lo"))
-        return out
-    with multiprocessing.get_context("fork").Pool(2) as pool: out = sum(pool.map(make, ("hi", "lo")), [])
-    glow = [[-2.165, .712, z, .34, .16] for z in (.73, -.73)]
-    carpack.write(Path(__file__).resolve().parents[2] / "js/models/one1.js", "Koenigsegg One:1", dict(L=L, W=W, foot=.74, wsX=1.03, hubs=hubs, glow=glow, mats=MATS), out)
+    build("one1", "Koenigsegg One:1", dict(L=L, W=W, foot=.74, wsX=1.03, glow=[[-2.165, .712, z, .34, .16] for z in (.73, -.73)], mats=MATS), bodywork, canopy, extras, wheel,
+        front=(FX, FR, .85, .265), rear=(RX, RR, .825, .345), hi=(11000, 1800), lo=(2000, 420, 1000))

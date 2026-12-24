@@ -17,7 +17,7 @@ const PAINT = new Set(["paint", "two", "paint2v", "stripe", "side", "lower", "ac
 let porsche = null, outdoorEnv = null;
 
 /* ── sculpted models ── */
-const MODELS = { one1: "./models/one1.js" }, packed = {};
+const MODELS = { one1: "./models/one1.js", murcielago: "./models/murcielago.js" }, packed = {};
 // if it can't be had, the car built from the garage engine stands in
 async function loadPacked(id) {
   if (typeof DecompressionStream !== "function") return;
