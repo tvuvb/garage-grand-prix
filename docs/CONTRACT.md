@@ -1,9 +1,9 @@
 # Garage Grand Prix: how the pieces connect
 
-A personal arcade racer for iPhone Safari (later a PC version with wheel and pedals). Five cars from the owner's die-cast collection race at Monza.
+A personal arcade racer for iPhone Safari, with a PC version on top (see "PC version"). Five cars from the owner's die-cast collection race at Monza.
 Feel target: GTA Online stunt/road races. Strong grip, instant fun, easy handbrake slides, slipstream, contact without spinning out, a chase camera that pulls back with speed. Not a sim, but each car must feel different.
 Plain ES modules in `js/`, no bundler, no npm dependencies, no network use at run time. Global `window.THREE` is three.js r149 (UMD, vendor/three.min.js). Use r149 names (`outputEncoding`, `sRGBEncoding`, `convertSRGBToLinear`).
-Must hold 60 fps on an iPhone: few draw calls (aim under 150), few lights, no per-frame allocation in hot paths, no post-processing.
+Must hold 60 fps on an iPhone: few draw calls (aim under 150), few lights, no per-frame allocation in hot paths, no post-processing (that is for the PC version only).
 Only edit the files you own. If you need something from another piece, code to this contract and say so in your report.
 
 ## Axes and units
@@ -14,6 +14,11 @@ Right of forward = (sin h, cos h). Lateral offset `d` is + to the right. Steerin
 `js/tracks.js`: `TRACKS` (data, for menus), `getTrack(id)` (geometry, made once and kept). A new circuit = an entry in tools/make-track.mjs, an import in tracks.js, and a scenery theme. `flying` = where a time trial begins, `theme` = scenery, `corner.board` = brake boards.
 `createTrack(monza)` -> T: `n, step(≈2 m), length(5788), x[], z[], h[], curv[] (+left), wR[], wL[] (road half widths), kerbR/L[], runR/L[] (0 grass,1 gravel,2 asphalt), wallR/L[] (barrier distance from centre), line[] (racing line offset), lineCurv[], corners[{name,dir,from,apex,to}]`,
 `T.locate(x,z,hintIndex,out) -> {i,s,d,h,curv,wR,wL}`, `T.at(s,d,out) -> {x,z,h,i,curv,wR,wL}`, `T.surface(i,d) -> "road"|"kerb"|"asphalt"|"grass"|"gravel"`. s = 0 is the start line; cars run toward increasing s (clockwise).
+
+## PC version (js/pc/, css/pc.css)
+Same game, cars, tracks and driving; `js/pc/detect.js` exports `PC` (a mouse and hover, or `?pc=1` / `?pc=0`). Only that small file is loaded on a phone. Never let a PC change alter what a phone loads or draws.
+`render.js`: `createPicture(renderer) -> { render(scene, camera, {scenery, models, cars, player, driver, dt, still}), forget(), refresh(), level } | null` (null without WebGL 2 float buffers: plain picture). Draws the usual scene into a buffer with depth, then full-screen passes: sun shadow maps (scenery, redrawn after 14 m; cars, every frame), contact shading, glow, sun shafts, motion blur per car, grading, mirror. Used while `settings.quality === 2` (Ultra, PC only; rivals are then drawn "hi"). `level` 3..1 drops effects when a computer can't keep up. `forget()` after a camera cut, `refresh()` after new scenery.
+`hud.js`: `createHud(root) -> { frame(race, dt, controls) }`: standings with gaps, rev lights, pedal bars. Test: `test/screens/pc.cjs`.
 
 ## Input (js/input.js) — everything is a smooth amount, never on/off
 `createInput(el, settings) -> { read(dt, speed) -> controls, setSettings(s), setEnabled(bool), on(name, fn), lastDevice, layout }`

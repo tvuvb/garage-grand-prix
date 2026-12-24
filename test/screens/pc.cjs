@@ -1,0 +1,45 @@
+// The PC version: starts by itself on a computer and never on a phone; Ultra draws a race without errors; a sim wheel (a pretend one) drives the car.
+const { chromium } = require("playwright"), serve = require("./server.cjs"), path = require("path"), fs = require("fs"), assert = require("assert");
+const ROOT = path.resolve(__dirname, "../.."), OUT = path.join(__dirname, "shots");
+const ok = (pass, what) => { assert(pass, what); console.log("ok  " + what); };
+
+async function open(browser, url, options) {
+  const ctx = await browser.newContext(options), page = await ctx.newPage(), errors = [], files = [];
+  page.on("pageerror", e => errors.push(e.message)); page.on("console", m => m.type() === "error" && !/favicon|404/.test(m.text()) && errors.push(m.text()));
+  page.on("request", r => files.push(new URL(r.url()).pathname));
+  await page.addInitScript(() => {
+    const axes = [0, 0, 1, 0, 0, 1], buttons = Array.from({ length: 24 }, () => ({ value: 0, pressed: false }));
+    window.wheel = { id: "Logitech G29 Driving Force Racing Wheel", index: 0, connected: true, mapping: "", axes, buttons };
+    navigator.getGamepads = () => [window.wheel];
+  });
+  await page.goto(url); await page.waitForFunction(() => window.__game?.mode === "menu", null, { timeout: 90000 });
+  return { ctx, page, errors, files };
+}
+
+(async () => {
+  const server = await serve(ROOT), browser = await chromium.launch();
+  try {
+    const phone = await open(browser, server.url, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    ok(!phone.files.some(f => /\/js\/pc\/(render|hud)|pc\.css/.test(f)), "a phone loads none of the PC files");
+    ok(await phone.page.evaluate(() => !__game.picture && __game.settings.quality === 1 && !document.body.classList.contains("pc")), "a phone keeps its own graphics and controls");
+    await phone.ctx.close();
+
+    const { ctx, page, errors } = await open(browser, server.url, { viewport: { width: 640, height: 360 } });
+    ok(await page.evaluate(() => !!__game.picture && __game.settings.quality === 2), "a computer starts on Ultra");
+    ok(await page.locator('[data-seg="set:quality"] button').count() === 3 && !await page.locator('[data-switch="driftButton"]').count(), "Settings offers Ultra and leaves out the thumb controls");
+    await page.click('[data-act="go"]'); await page.waitForFunction(() => __game.race?.phase === "racing", null, { timeout: 90000 });
+    const car = () => page.evaluate(() => { const c = __game.race.player; return { time: __game.race.time, speed: c.speed, throttle: c.throttle, brake: c.brake, steer: c.steer }; });
+    const until = t => page.waitForFunction(t => __game.race.time >= t, t, { timeout: 120000 });
+    await page.evaluate(() => { wheel.axes[2] = -1; }); await until(2.5);
+    const fast = await car(); ok(fast.throttle > 0.95 && fast.speed > 12, `the wheel's throttle pedal pulls the car away (${Math.round(fast.speed * 3.6)} km/h)`);
+    ok(await page.locator(".board li").count() === 5 && await page.locator(".board li.me").count() === 1, "the standings board lists all five cars");
+    ok(await page.evaluate(() => { const g = document.querySelector("#view").getContext("webgl2"); __game.renderer.setRenderTarget(null); return g.getError() === 0; }), "the picture is drawn without graphics errors");
+    fs.mkdirSync(OUT, { recursive: true }); await page.screenshot({ path: path.join(OUT, "pc-chase.png") });
+    await page.evaluate(() => __game.setCamera("driver")); await until((await car()).time + 0.3); await page.screenshot({ path: path.join(OUT, "pc-driver.png") });
+    await page.evaluate(() => { wheel.axes[2] = 1; wheel.axes[5] = 0; wheel.axes[0] = 0.4; }); const t = (await car()).time; await until(t + 0.5);
+    const slow = await car(); ok(slow.throttle < 0.05 && Math.abs(slow.brake - 0.5) < 0.05, "half the brake pedal is half the brake"); ok(slow.steer > 0.25 && slow.steer < 0.45, "the wheel steers by the amount it is turned");
+    await page.keyboard.press("Escape"); ok(await page.evaluate(() => __game.mode) === "pause", "Esc pauses");
+    ok(!errors.length, ["no page or console errors", ...errors].join("\n  found: ")); await ctx.close();
+    console.log("all passed");
+  } finally { await browser.close(); server.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

@@ -1,5 +1,6 @@
 // Screens and race display. Writes to the page only when something changes.
 import { point, rect, turned } from "./stage.js";
+import { PC } from "./pc/detect.js";
 const MENU_KEY = "garage-gp-menu";
 const MODES = [["race", "Race"], ["trial", "Time trial"]], LAPS = [[1, "1"], [3, "3"], [5, "5"]], LEVELS = [[0, "Easy"], [1, "Fair"], [2, "Hard"]];
 const STATS = [["speed", "Speed"], ["accel", "Acceleration"], ["grip", "Grip"], ["brakes", "Brakes"], ["drift", "Drift"]];
@@ -11,8 +12,9 @@ const SETTINGS = [
   ["steerSide", "Steering side", [["left", "Left"], ["right", "Right"]]],
   ["sound", "Sound volume", "range"],
   ["units", "Speed in", [["km/h", "km/h"], ["mph", "mph"]]],
-  ["quality", "Graphics", [[1, "High"], [0, "Light"]]]
-];
+  ["quality", "Graphics", [...(PC ? [[2, "Ultra"]] : []), [1, "High"], [0, "Light"]]]
+].filter(([k]) => !PC || k !== "driftButton" && k !== "steerSide");                      // those two are for thumbs
+const SHORTCUTS = PC ? `<p class="shortcuts"><kbd>↑ ↓ ← →</kbd> or <kbd>W A S D</kbd> drive, <kbd>Space</kbd> handbrake, <kbd>C</kbd> camera, <kbd>B</kbd> look back, <kbd>R</kbd> back on track, <kbd>Esc</kbd> pause</p>` : "";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 - n % 10 !== 10) * (n % 10 < 4) * (n % 10)]);
 export const lapClock = (t, places = 2) => {
@@ -104,7 +106,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
         o === "range" ? `<input type="range" min="0" max="1" step="0.05" data-range="${k}" aria-label="${label}">`
         : o ? seg("set:" + k, label, o)
         : `<button type="button" role="switch" class="switch" data-switch="${k}" aria-label="${label}"><i></i></button>`}</div>`).join("")}</div>
-    <p class="credit">Track map: TUMFTM racetrack database, © OpenStreetMap contributors. 3D: three.js.</p></div>
+    ${SHORTCUTS}<p class="credit">Track map: TUMFTM racetrack database, © OpenStreetMap contributors. 3D: three.js.</p></div>
   </section>
 
   <section class="coach" hidden>
@@ -188,7 +190,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
   function change(key, value) { settings[key] = value; checks(); on.setting?.(key, value); }
 
   function start() {
-    if (touchy && !stored.coached3) { coach.hidden = false; coach.querySelector(".go").focus({ preventScroll: true }); return; }
+    if (touchy && !PC && !stored.coached3) { coach.hidden = false; coach.querySelector(".go").focus({ preventScroll: true }); return; }
     launch();
   }
   function launch() {

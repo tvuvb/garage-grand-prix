@@ -1,0 +1,58 @@
+/* The PC version: race display for a big screen, no touch controls. Loaded by js/pc/hud.js on a computer only. */
+.pc .ctl > :not(.keys), .pc .keys button:not([data-k="pause"]) { display: none !important; }
+.pc .coach { display: none; }
+.pc .race .hud { zoom: 1; }
+.pc .race { --plate: linear-gradient(#12161ae0, #0b0e11cc); }
+
+.pc .race .tl { top: 24px; left: 24px; gap: 8px; }
+.pc .race .standing { gap: 22px; padding: 8px 20px 9px; border-radius: 4px; }
+.pc .race .standing b { font-size: 46px; }
+.pc .race .standing b, .pc .race .times b, .pc .board { font-variant-numeric: tabular-nums; }
+.pc .race .times { min-width: 176px; padding: 8px 16px; border-radius: 4px; }
+.pc .race .times b { font-size: 24px; }
+.pc .hud p span, .pc .draft span { font-size: 13px; }
+
+.board { top: 236px; left: 24px; margin: 0; padding: 6px 0; list-style: none; width: 232px; background: var(--plate); border-radius: 4px; font: 700 18px/1 var(--cond); }
+.board[hidden] { display: none; }
+.trial .board { display: none; }
+.board li { display: grid; grid-template-columns: 26px 6px 1fr auto; gap: 10px; align-items: center; height: 30px; padding: 0 14px 0 8px; }
+.board li > * { white-space: nowrap; }
+.board li b { text-align: right; font-style: italic; font-weight: 800; }
+.board li i { width: 6px; height: 18px; border-radius: 1px; }
+.board li em { font-style: normal; font-weight: 600; color: #c3cbce; }
+.board li.me { background: #ffffff; color: #14181b; }
+
+.pc .race .map { top: 84px; right: 28px; width: 190px; height: 206px; }
+.pc .keys { top: 20px; right: 24px; opacity: .85; }
+
+.pc .race .dash { left: auto; right: 28px; bottom: 26px; transform: none; border-radius: 6px; padding: 30px 22px 14px; gap: 20px; align-items: flex-end; }
+.pc .race .revs { display: none; }
+.leds { position: absolute; left: 22px; right: 22px; top: 12px; display: flex; gap: 4px; }
+.leds i { flex: 1; height: 9px; border-radius: 2px; background: #ffffff24; }
+.leds i.on { background: #41d17a; }
+.leds i.on:nth-child(n+8) { background: #ffb02e; }
+.leds i.on:nth-child(n+12) { background: #ff5040; }
+.leds.shift i.on { background: #7fb6ff; }
+.pc .race .speed { font-size: 78px; }
+.pc .race .unit { font-size: 16px; }
+.pc .race .gear { min-width: 0; flex-direction: column; align-items: center; gap: 2px; order: -1; }
+.pc .race .gear b { font-size: 70px; min-width: 1.1ch; text-align: center; }
+.inputs { position: relative; display: flex; gap: 6px; height: 74px; padding-bottom: 14px; box-sizing: border-box; }
+.ped { width: 11px; background: #ffffff24; border-radius: 2px; overflow: hidden; }
+.ped i { display: block; height: 100%; transform-origin: bottom; transform: scaleY(0); }
+.ped.b i { background: #ff5040; }
+.ped.t i { background: #41d17a; }
+.inputs .turn { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: #ffffff24; border-radius: 2px; overflow: hidden; }
+.inputs .turn i { position: absolute; left: calc(50% - 4px); width: 8px; height: 100%; }
+.inputs .turn i::before { content: ""; position: absolute; inset: 0; background: #fff; border-radius: 2px; }
+.pc .race .draft { bottom: calc(100% + 8px); }
+
+/* driver's view: the car's own screen shows speed and gear, so only the pedals stay */
+.pc[data-cam="driver"] .land .dash { visibility: visible; padding: 14px; }
+.pc[data-cam="driver"] .dash p, .pc[data-cam="driver"] .leds { display: none; }
+
+.pc .lights { zoom: 1.5; }
+.pc .toast { font-size: 46px; }
+.pc .shortcuts { margin: 8px 0 0; font-size: 14px; line-height: 2; }
+.pc .shortcuts kbd { font: 700 13px/1 var(--cond); padding: 3px 7px; border: 1px solid currentColor; border-radius: 4px; }
+@media (max-width: 1100px), (max-height: 640px) { .pc .race .hud { zoom: .72; } }

@@ -12,6 +12,10 @@ An arcade racing game for iPhone that works offline. Five cars from a die-cast c
 
 After that it also starts in airplane mode.
 
+## Play it on a computer
+
+Open the same link in Chrome, Edge or Firefox. The PC version starts by itself: **Ultra** graphics (sun shadows, glow, motion blur, a mirror in the driver's view), a bigger race display and keyboard, gamepad or wheel. If it isn't smooth, choose High or Light under Graphics in Settings.
+
 ## Work on it
 
 Plain JavaScript modules, no packages to install.
@@ -20,7 +24,7 @@ Plain JavaScript modules, no packages to install.
 - `node test/sim/run.mjs` checks the driving. The tests in `test/screens` and `test/world` also need Playwright.
 - `docs/CONTRACT.md` explains how the pieces connect.
 - `AGENTS.md` has the rules for coding assistants.
-- Every push to `main` runs the driving, controls, time trial, test drive and offline tests. Only if they all pass does it update the link above.
+- Every push to `main` runs the driving, controls, time trial, test drive, PC and offline tests. Only if they all pass does it update the link above.
 
 ## Credits
 

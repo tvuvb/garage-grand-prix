@@ -20,7 +20,7 @@ Every push to `main` updates the game on the owner's phone once the tests pass.
 - Do what was asked and nothing else. Car tuning, tracks, pedal feel and the look of the game change only on request.
 - Keep it working offline: no requests to other sites while playing, no packages or build step the game needs to run.
 - Keep saved best laps and settings working (`garage-gp`, `garage-gp-best` and `garage-gp-menu` in the browser's storage).
-- Keep it light enough for 60 frames a second on an iPhone.
+- Keep it light enough for 60 frames a second on an iPhone. The PC version (`js/pc/`) may be heavier, but nothing of it may reach the phone.
 - If a change alters behaviour on purpose, update its test and say so. Never delete or loosen a test to make it pass.
 
 ## Tests
@@ -29,6 +29,7 @@ Every push to `main` updates the game on the owner's phone once the tests pass.
     node test/screens/controls.cjs            # touch, keyboard, layouts
     node test/screens/trial.cjs               # time trial records
     node test/screens/drive.cjs               # real touches on both tracks: throttle, brake, pause
+    node test/screens/pc.cjs                  # PC version: Ultra graphics, a pretend sim wheel, and phones left alone
     node test/screens/offline.cjs             # offline start and updates
     node test/screens/offline.cjs --real      # the same with the real game
 
