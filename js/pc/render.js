@@ -20,9 +20,10 @@ const SHADE = `
     vec3 q = (m * vec4(p, 1.0)).xyz * 0.5 + 0.5; vec2 e = min(q.xy, 1.0 - q.xy); float edge = smoothstep(0.0, 0.04, min(e.x, e.y));
     if (edge <= 0.0) return 1.0;
     float s = 0.0, a = sin(turn), b = cos(turn); mat2 r = mat2(b, a, -a, b);
-    if (smoothly) {                                                                       // on paint: an even 5 x 5 blur, because grain would show
-      for (int i = 0; i < 25; i++) s += smoothstep(-bias * 1.6, -bias * 0.5, texture2D(map, q.xy + vec2(i % 5 - 2, i / 5 - 2) * soft * 0.5).r - q.z);
-      return mix(1.0, s / 25.0, edge);
+    if (smoothly) {                                                                       // on paint: 4 x 4 readings weighted by distance, because grain or the map's own squares would show
+      vec2 size = vec2(textureSize(map, 0)), c = q.xy * size - 0.5, f = fract(c); c = floor(c) + 0.5;
+      for (int i = 0; i < 16; i++) { vec2 o = vec2(i % 4 - 1, i / 4 - 1), w = 1.0 - abs(o - f) * 0.5; s += w.x * w.y * smoothstep(-bias * 1.6, -bias * 0.5, texture2D(map, (c + o) / size).r - q.z); }
+      return mix(1.0, s / 4.0, edge);
     }
     for (int i = 0; i < 8; i++) s += step(q.z - bias, texture2D(map, q.xy + r * DISC[i] * soft).r);
     return mix(1.0, s / 8.0, edge);
@@ -42,8 +43,8 @@ const SHADE = `
     vec3 n = normalize(cross(ax, ay)); float facing = id > 0.0 ? (drawn.a < 0.52 ? drawn.a * 2.0 : smoothstep(0.18, 0.55, dot(n, sun))) : smoothstep(0.02, 0.3, dot(n, sun));
     float turn = noise(gl_FragCoord.xy) * 6.283, away = 1.0 - smoothstep(reach * 0.72, reach, dist);
     float low = 1.0 - smoothstep(3.5, 9.0, p.y);                                       // the leaves have their light painted in: only what is near the ground takes shadow
-    vec3 lifted = p + n * (0.02 + dist * 0.0008);
-    float s = min(lit(tFar, farM, lifted, farTexel * (id > 0.0 ? 2.0 : 3.2), 0.0016, turn, id > 0.0), lit(tNear, nearM, lifted + n * (id > 0.0 ? 0.03 : 0.0), 0.0011, id > 0.0 ? 0.0012 : 0.0004, turn, id > 0.0));
+    vec3 lifted = id > 0.0 ? p + sun * 0.05 : p + n * (0.02 + dist * 0.0008);            // on cars n is too noisy close up
+    float s = min(lit(tFar, farM, lifted, farTexel * (id > 0.0 ? 2.0 : 3.2), 0.0016, turn, id > 0.0), lit(tNear, nearM, lifted, 0.0011, id > 0.0 ? 0.0012 : 0.0004, turn, id > 0.0));
     float dark = (1.0 - s) * facing * low * away;
     // asphalt: grey ground takes a faint sheen from the sky at a flat angle, and glitters towards a low sun
     float hi = max(col.r, max(col.g, col.b)), grey = 1.0 - smoothstep(0.10, 0.22, (hi - min(col.r, min(col.g, col.b))) / max(hi, 0.01));
