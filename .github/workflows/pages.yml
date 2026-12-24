@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: npm install --no-save --no-package-lock playwright@1.63.0
-      - run: npx playwright install --with-deps chromium
+      - run: timeout 90 npx playwright install chromium || timeout 240 npx playwright install chromium      # the download sometimes hangs
       - run: node test/screens/${{ matrix.check }}
   deploy:
     needs: [driving, screens]
