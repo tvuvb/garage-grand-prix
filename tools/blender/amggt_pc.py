@@ -134,7 +134,7 @@ def bodywork():
         a, c = b.P[E[:, 0]], b.P[E[:, 1]]; k = len(a); q = np.arange(k); inn = np.array([0, 0, -.05]); b.add(Mesh(np.vstack([a, c, a + inn, c + inn]), None, np.vstack([np.c_[q, q + k, q + 2 * k], np.c_[q + k, q + 3 * k, q + 2 * k]]), "black"))
     h = b.cut(LAMP, "lampbox", size=.018); cover = b.take(h); cover.S[:] = "cover"; b.pocket(h, move(*(-.055 * LAMP.n + [0, -.012, 0])), "black", "housing")
     b.cut(front(STRUT, 1.9), "black", ["paint"], size=.025)
-    rolled(b, INTAKE, lambda P, N: -.075 * np.c_[N[:, 0], 0 * P[:, 0], N[:, 2] * ramp(P[:, 2], .62, .74)], "black", "mesh", roll=.005, size=.018, edge="black")      # before the mouth: its inner wall goes straight back
+    rolled(b, INTAKE, lambda P, N: -.075 * np.c_[N[:, 0], 0 * P[:, 0], N[:, 2] * ramp(P[:, 2], .62, .74)], "matte", "mesh", roll=.005, size=.018, edge="black")      # before the mouth: its inner wall goes straight back
     h = b.cut(front(MOUTH, 1.9), "x", size=.025); b.pocket(h, move(-.11, 0, 0), "black", "mesh")
     h = b.cut(side(SEVEN, .6), "x", size=.018); b.pocket(h, move(0, 0, -.022), "black", "black")
     h = b.cut(TAILL, "x", size=.02); b.pocket(h, lambda P, N: -TURN(140)[0] * [1, 1, 0] * (.010 + .034 * np.clip((P[:, 2] - .28) / .12, 0, 1))[:, None], "black", "black")
@@ -175,6 +175,7 @@ def canopy():
     band(c, lambda P: P[:, 2] - HATCH(P[:, 0]), .0028, "dark", lambda P: (P[:, 0] < -.752) & (P[:, 1] > .82), .03, ["paint"])
     band(c, lambda P: P[:, 0] - curve([(0, -.700), (.30, -.715), (.49, -.752)])(P[:, 2]), .0028, "dark", lambda P: (P[:, 0] < -.6) & (P[:, 0] > -.8) & (P[:, 2] < .49), .03, ["paint"])
     band(c, lambda P: P[:, 2] - curve([(-.80, .500), (-.62, .485), (-.45, .478), (-.2, .505), (0, .535), (.12, .570)])(P[:, 0]), .0026, "dark", lambda P: (P[:, 0] > -.752) & (P[:, 1] > 1.15), .03, ["paint"])      # the joint along the roof
+    foot = lambda d: lambda P: np.where((P[:, 0] > .5) & (P[:, 1] < 1) & (P[:, 2] < .75), EDGE(P[:, 2]) - d - P[:, 0], 1); c.cut(foot(.024), "mirror", "window", size=.03); c.drop(c.cut(foot(.003), size=.03))      # a rubber strip at the foot of the glass, nothing under the bonnet
     LINING[:] = [lining(c, lambda p: p[:, 0] > -1.0)]; LINING[0].S[:] = "mirror"      # the game leaves out "mirror" in the driver's view, where its own pillars stand
     return c.clean(), smooth
 
@@ -200,9 +201,9 @@ def extras(clean, roof):
     ray = finder(clean, roof); top = lambda x, z: ray((x, 3, max(z, .002)), (0, -1, 0))[1]; out = lambda x, y: ray((x, y, 3), (0, 0, -1))[2]; fx = lambda z, y: ray((4, y, max(z, .002)), (-1, 0, 0))[0]; rx = lambda z, y: ray((-4, y, max(z, .002)), (1, 0, 0))[0]; m, fine, one = Mesh(), Mesh(), Mesh(); tidy = lambda c: min(c, 60)
     # splitter with a thin upper edge, two vanes and two small flicks in each corner intake
     e = path((2.385, 0), (2.367, .27), (2.308, .45), (2.248, .60), (2.205, .71), (2.135, .79), (2.062, .848), (1.985, .905), (1.875, .952)); m.add(outward(prism([tuple(p) for p in e] + [(1.85, .74), (1.95, 0)], lambda u, v, w: (u, .140 + w, v), "carbon", .018))); m.add(tube([(x - .004, .1585, z) for x, z in e], .0035, "edge", 5))
-    fin = lambda a, d, w: m.add(outward(flat(grid(np.stack([a + w, a + d + w, a + d - w, a - w], 1), "trim", closed=True, caps=True))))      # an upright vane: front edge, depth, half thickness
+    fin = lambda a, d, w: m.add(outward(flat(grid(np.stack([a + w, a + d + w, a + d - w, a - w], 1), "matte", closed=True, caps=True))))      # an upright vane: front edge, depth, half thickness
     for a in (path((2.236, .378, .574), (2.226, .312, .598), (2.200, .262, .652), n=4), path((2.206, .412, .636), (2.186, .322, .674), (2.158, .262, .722), (2.128, .218, .768), n=4)): fin(a - [.012, 0, .004], np.array([-.050, 0, .004]), np.array([.0025, 0, .0055]))
-    for a in (((2.134, .346, .744), (2.108, .353, .772), (2.074, .360, .800)), ((2.108, .281, .772), (2.080, .290, .802), (2.040, .300, .838))): a = path(*a, n=4); m.add(blade(a - [.004, 0, .004], a - [.054, .006, .050], .007, "black"))      # two flicks across the outer half
+    for a in (((2.134, .346, .744), (2.108, .353, .772), (2.074, .360, .800)), ((2.108, .281, .772), (2.080, .290, .802), (2.040, .300, .838))): a = path(*a, n=4); m.add(blade(a - [.004, 0, .004], a - [.054, .006, .050], .007, "matte"))      # two flicks across the outer half
     # grille: a black frame inside the mouth, upright bars with a bright front edge, the star
     G = lambda z: (float(np.interp(z, [0, .20, .335, .41, .47, .51, .545], [.600, .594, .580, .563, .534, .496, .45])), float(np.interp(z, [0, .30, .41, .485, .535, .555], [.322, .326, .340, .368, .400, .43])))
     fr = [(fx(z, y) - .016, y, z) for z, y in path((0, .322), (.30, .326), (.41, .340), (.485, .368), (.535, .398), (.560, .432), (.520, .492), (.470, .536), (.41, .565), (.335, .582), (.20, .596), (0, .602), n=4)]; m.add(tube(fr, .009, "black", 6, 1.4))
@@ -225,9 +226,9 @@ def extras(clean, roof):
     e = path((-2.010, .300, .800), (-1.94, .312, .838), (-1.86, .318, .872), (-1.77, .310, .900)); m.add(blade(e + [-.010, 0, .012], e + [.03, -.004, -.03], .008, "carbon"))
     rr = [(rx(z, y) - .0015, y, z) for z, y in ((.434, .447), (.47, .449), (.53, .453), (.60, .457), (.65, .458), (.683, .456))]; m.add(tube(rr, [.003, .008, .013, .015, .012, .004], "tail", 8))
     # four pipes: slanted, one pair each side, following the round of the bumper
-    def pipe(c, w, h, lean, k, d): return [np.array([c[0] + d + c[3] * (q[0] * k), c[1] + q[1] * k, c[2] + q[0] * k - lean * q[1] * k]) for q in [(np.sign(np.cos(t)) * abs(np.cos(t)) ** .5 * w, np.sign(np.sin(t)) * abs(np.sin(t)) ** .5 * h) for t in np.linspace(0, 2 * np.pi, 28, endpoint=False)]]
-    for c in ((-2.196, .314, .511, .30), (-2.146, .314, .644, .50)):
-        g = lambda k, d: pipe(c, .060, .037, .30, k, d); m.add(grid([g(1.0, .14), g(1.0, .006), g(.97, -.004), g(.86, -.004), g(.82, .006), g(.78, .09)], "steel", closed=True)); m.add(grid([g(.80, .070), g(.01, .070)], "dark", closed=True))
+    def pipe(c, w, h, lean, k, d): return [np.array([c[0] + d + c[3] * (q[0] * k), c[1] + q[1] * k, c[2] + q[0] * k - lean * q[1] * k]) for q in [(np.sign(np.cos(t)) * abs(np.cos(t)) ** .5 * w, np.sign(np.sin(t)) * abs(np.sin(t)) ** .5 * h) for t in np.linspace(2 * np.pi, 0, 28, endpoint=False)]]
+    for c in ((-2.212, .314, .511, .30), (-2.162, .314, .644, .50)):
+        g = lambda k, d: pipe(c, .060, .037, .30, k, d); m.add(grid([g(1.0, .14), g(1.0, .006), g(.97, -.004), g(.86, -.004), g(.82, .006), g(.80, .020)], "tip", closed=True)); m.add(grid([g(.80, .020), g(.76, .09)], "dark", closed=True)); m.add(grid([g(.80, .070), g(.01, .070)], "dark", closed=True))
     # wheel wells
     for (x, y, a, h), y2 in zip(WELLS, ((.165, .205), (.205, .235))):
         t = np.linspace(-.15, np.pi + .15, 30); arc = [(x + (a + .006) * np.cos(q), y + (h + .006) * np.sin(q)) for q in t]; arc = [(arc[0][0], y2[0])] + arc[1:-1] + [(arc[-1][0], y2[1])]
@@ -235,20 +236,23 @@ def extras(clean, roof):
     # blade in the "7" vent and its lettering
     v = path((.945, .640, 0), (.940, .590, 0), (.900, .520, 0), (.822, .425, 0), (.725, .335, 0), n=4); v[:, 2] = [out(x, y) - .005 for x, y, _ in v]; m.add(blade(v, v + [-.028, .010, -.014], .005, "rim"))
     # mirrors on a thin foot
-    f = path((.335, .915, .772), (.322, .938, .815), (.300, .962, .862)); m.add(tube(f, [.020] * 4 + [.014] * (len(f) - 4), "mirror", 8, 2.0))
-    pod = [[(.280 + sx - .020 * np.cos(t) * q, 1.007 + .008 * np.cos(t) + .066 * q * np.sin(t) * (1 if np.sin(t) > 0 else .92), .905 + .102 * q * np.cos(t)) for t in np.linspace(0, 2 * np.pi, 22, endpoint=False)] for sx, q in ((.105, .05), (.096, .36), (.070, .70), (.030, .93), (-.020, 1.0), (-.055, .97), (-.062, .90))]; m.add(outward(grid(pod, "mirror", closed=True, caps=True)))
-    # fixed wing: a thin bowed blade on two open stands
-    foil = [(0, 0), (.04, .055), (.2, .095), (.45, .095), (.75, .055), (1, .025), (1, 0), (.75, -.010), (.45, -.015), (.2, -.025), (.04, -.030)]
-    lead = curve([(0, -1.945), (.45, -1.948), (.65, -1.955), (.75, -1.965), (.795, -1.985)]); trail = curve([(0, -2.135), (.25, -2.125), (.45, -2.095), (.65, -2.058), (.75, -2.030), (.795, -2.000)]); LY = curve([(0, 1.012), (.45, 1.009), (.795, 1.004)]); TY = curve([(0, 1.036), (.45, 1.027), (.795, 1.012)])
-    wing = lambda z, u, v: (lead(z) + (trail(z) - lead(z)) * u, LY(z) + (TY(z) - LY(z)) * u ** 1.3 + v * .17 * float(np.interp(z, [0, .7, .795], [1, .9, .4])), z)
-    m.add(outward(grid([[wing(z, u, v) for u, v in foil] for z in (0, .15, .30, .45, .58, .68, .74, .78, .795)], "carbon", closed=True, caps=True)))
-    s = path((-2.090, 1.020, 0), (-2.045, .972, 0), (-2.000, .930, 0), n=3); q = lambda a, w: m.add(outward(grid([[(x, y - h, .452 + d) for h, d in ((0, 0), (0, .016), (w, .016), (w, 0))] for x, y, _ in a], "black", closed=True, caps=True)))
-    q(np.array([(-2.095, 1.024, 0), (-2.050, .980, 0), (-1.992, .938, 0)]), .020); q(np.array([(-2.015, .932, 0), (-1.960, .945, 0), (-1.925, .955, 0)]), .018); m.add(outward(prism([(-1.918, .945), (-1.938, .940), (-1.968, 1.010), (-1.945, 1.012)], lambda u, v, w: (u, v, .452 + w), "black", .016)))
-    m.add(outward(prism(smooth_loop([(-2.03, top(-2.03, .46) - .012), (-2.02, .930), (-1.95, .940), (-1.90, top(-1.90, .46) + .004), (-1.90, top(-1.90, .46) - .012)], 3), lambda u, v, w: (u, v, .450 + w), "black", .020)))
+    f = path((.385, .914, .772), (.376, .938, .815), (.360, .962, .872)); m.add(tube(f, [.020] * 4 + [.014] * (len(f) - 4), "mirror", 8, 2.0))
+    pod = [[(.342 + sx - .020 * np.cos(t) * q, 1.006 + .008 * np.cos(t) + .062 * q * np.sin(t) * (1 if np.sin(t) > 0 else .92), .919 + .088 * q * np.cos(t)) for t in np.linspace(0, 2 * np.pi, 22, endpoint=False)] for sx, q in ((.105, .05), (.096, .36), (.070, .70), (.030, .93), (-.020, 1.0), (-.055, .97), (-.062, .90))]; m.add(outward(grid(pod, "mirror", closed=True, caps=True)))
+    # fixed wing on two open stands: a deep blade, higher at the back, with a thick rear edge
+    foil = [(0, 0), (.02, .045), (.10, .085), (.28, .090), (.55, .060), (.80, .034), (.93, .036), (.965, .062), (1, .062), (1, -.010), (.90, -.022), (.65, -.028), (.35, -.030), (.10, -.028), (.02, -.020)]
+    lead = curve([(0, -1.868), (.15, -1.862), (.30, -1.845), (.45, -1.838), (.55, -1.846), (.61, -1.868), (.645, -1.905), (.655, -1.935)]); trail = curve([(0, -2.197), (.15, -2.190), (.30, -2.170), (.45, -2.137), (.55, -2.092), (.61, -2.056), (.645, -2.015), (.655, -1.975)]); LY = curve([(0, 1.004), (.30, .997), (.45, .992), (.655, .990)]); TY = curve([(0, 1.040), (.15, 1.038), (.30, 1.033), (.45, 1.024), (.55, 1.013), (.655, 1.000)])
+    wing = lambda z, u, v: (lead(z) + (trail(z) - lead(z)) * u, LY(z) + (TY(z) - LY(z)) * u ** 1.3 + v * .24 * float(np.interp(z, [0, .55, .645, .655], [1, .95, .55, .15])), z); zs = (0, .15, .30, .42, .52, .58, .615, .637, .649, .655)
+    m.add(outward(flat(grid([[wing(z, u, v) for u, v in foil] for z in zs], "carbon", closed=True, caps=True), 34))); m.add(tube([np.array(wing(z, 1, .062)) + [.004, .001, 0] for z in zs[:-1]], .0030, "edge", 5))
+    q = lambda a, w: m.add(outward(grid([[(x, y - h, .437 + d) for h, d in ((0, 0), (0, .017), (w, .017), (w, 0))] for x, y in a], "black", closed=True, caps=True)))
+    q([(-2.096, 1.026), (-2.050, .978), (-1.990, .932)], .026); q([(-2.012, .934), (-1.955, .948), (-1.905, .960)], .020); m.add(outward(prism([(-1.900, .955), (-1.922, .948), (-1.952, 1.000), (-1.930, 1.002)], lambda u, v, w: (u, v, .437 + w), "black", .017)))
+    m.add(outward(prism(smooth_loop([(-2.03, top(-2.03, .445) - .012), (-2.022, .928), (-1.95, .940), (-1.89, top(-1.89, .445) + .004), (-1.89, top(-1.89, .445) - .012)], 3), lambda u, v, w: (u, v, .435 + w), "black", .021)))
     # headlamps: a bright brow along the top edge, three projectors under it, ribs, a black rim
     L_ = LAMP; at = lambda u, k, d: (lambda lo, hi: L_.hit(ray, u, lo + (hi - lo) * k) - L_.n * d)(*L_.span(u)); us = np.linspace(-.955, -.475, 22); m.add(tube([at(u, .90, .012) for u in us], .0052, "lamp", 6)); m.add(tube([at(u, .78, .022) for u in us[2:-1]], .0060, "steel2", 6))
     look = L_.n * [1, 1, .55]
-    for u, r in ((-.845, .021), (-.752, .023), (-.655, .025)): c = at(u, .46, .036); m.add(collar(c, look, r)); fine.add(beam(c, look, r)); m.add(outward(tube([c - .001 * L_.n, c + .001 * L_.n], r * .7, "lens", 12)))
+    for u, r in ((-.845, .021), (-.752, .023), (-.655, .025)):
+        c = at(u, .46, .036); m.add(collar(c, look, r)); fine.add(beam(c, look, r)); m.add(outward(tube([c - .001 * L_.n, c + .001 * L_.n], r * .7, "lens", 12)))
+        fine.add(tube([c + L_.r * a * 1.45 * r + np.array([0, b * 1.32 * r, 0]) + .004 * L_.n for a, b in smooth_loop([(-1, -.8), (-.8, -1), (.8, -1), (1, -.8), (1, .8), (.8, 1), (-.8, 1), (-1, .8)], 2)] + [c + L_.r * -1.45 * r + np.array([0, -.8 * 1.32 * r, 0]) + .004 * L_.n], .0030, "steel2", 5, caps=False))      # a squared frame round each
+    a, b = (np.array([at(u, .20, d) for u in np.linspace(-.90, -.60, 9)]) for d in (.018, .050)); fine.add(blade(a, b, .004, "steel2"))      # the shelf below them
     for u in (-.80, -.70, -.60): fine.add(outward(tube([at(u, .30, .034), at(u, .62, .034)], .0035, "steel2", 6)))
     fine.add(tube([at(u, .10, .020) for u in np.linspace(-.93, -.62, 14)], .0040, "steel2", 5))
     ring_ = [L_.hit(ray, u * .994 - .0042, y * .994 + .0040) for u, y in np.vstack([L_.poly, L_.poly[:1]])]; m.add(tube([p for p in ring_ if p is not None], .0040, "black", 5, caps=False))
@@ -259,8 +263,8 @@ def extras(clean, roof):
     m.add(tube([tp(-1.85 + .1 * t, .783 + .05 * t, .770 + .038 * t, .016) for t in np.linspace(0, 1, 5)], [.007, .014, .016, .014, .008], "reflex", 8)); fine.add(tube([tp(x, z, y, .010) for x, y, z in path((-2.150, .760, .482), (-2.066, .748, .610), (-1.94, .750, .735), (-1.86, .755, .789), n=5)], .0045, "steel", 6))
     # number plate, star, letters at the back
     rear = lambda P, dx: [(rx(abs(z), y) + dx, y, z) for y, z in P]; xs = -2.232; m.add(prism([(0, .496), (.262, .496), (.262, .606), (0, .606)], lambda u, v, w: (xs - .006 + w - (.55 - v) * .16, v, u), "dark", .008))
-    c = np.array([rx(0, .876), .876, 0]); n = unit(np.array([[-1, .55, 0]]))[0]; up_ = np.cross([0, 0, 1], n); up_ = up_ * np.sign(up_[1]); m.add(tube([c + n * .004 + .036 * (np.sin(a) * up_ + np.cos(a) * np.array([0, 0, 1])) for a in np.linspace(-np.pi / 2, np.pi / 2, 15)], .0035, "chrome", 6))
-    for a in (np.pi / 2, -np.pi / 6): m.add(tube([c + n * .004, c + n * .004 + .035 * (np.sin(a) * up_ + np.cos(a) * np.array([0, 0, 1]))], [.0048, .0018], "chrome", 6))
+    c = np.array([rx(0, .876), .876, 0]); n = unit(np.array([[-1, .55, 0]]))[0]; up_ = np.cross([0, 0, 1], n); up_ = up_ * np.sign(up_[1]); m.add(tube([c + n * .005 + .037 * (np.sin(a) * up_ + np.cos(a) * np.array([0, 0, 1])) for a in np.linspace(-np.pi / 2, np.pi / 2, 15)], .0046, "tip", 6))
+    for a in (np.pi / 2, -np.pi / 6): m.add(tube([c + n * .005, c + n * .005 + .036 * (np.sin(a) * up_ + np.cos(a) * np.array([0, 0, 1]))], [.0068, .0026], "tip", 6))
     def write(word, size, z0, y0, slot, x=None, bold=.02, wide=1.2):                                                               # read from behind the car
         P, T = lettering(word, .2, bold, 3); P = (P - (P.max(0) + P.min(0)) / 2) * [size * wide, size]; q = Mesh(np.c_[0 * P[:, 0], P[:, 1] + y0, P[:, 0] + z0], None, T, slot)
         if x is None: q.refine(lambda P: 0 * P[:, 0], .009, rounds=4)
@@ -301,9 +305,9 @@ def wheel(R, w, hi):                                               # about the h
         for q in range(30): t = q * np.pi / 15 + .2 * (q % 3); r = .140 + .021 * (q % 3); m.add(facing(grid([[(r * np.cos(t) + a, r * np.sin(t) + b, d - .1032) for a in (-.0032, .0032)] for b in (-.0032, .0032)], "dark"), (0, 0, 9)))      # drilled disc
     return m
 
-MATS = {**PC_MATS, "paint": dict(c="#9DA1A7", r=.29, m=.72, paint=1, flake=1), "inner": dict(c="#9DA1A7", r=.29, m=.72, paint=1), "rim": dict(c="#1c1e21", r=.30, m=.5), "chrome": dict(c="#C9CDD2", r=.18, m=1), "carbon": dict(c="#131417", r=.40, m=.05, carbon=1), "black": dict(c="#0b0c0e", r=.30, m=.05), "mirror": dict(c="#0d0f12", r=.16, m=.08), "reflex": dict(c="#4a0a0e", r=.15, m=0), "seat": dict(c="#26292e", r=.7, m=0), "cover": dict(c="#dce8f0", r=.05, m=0)}
+MATS = {**PC_MATS, "paint": dict(c="#9DA1A7", r=.29, m=.72, paint=1, flake=1), "inner": dict(c="#9DA1A7", r=.29, m=.72, paint=1), "rim": dict(c="#1c1e21", r=.30, m=.5), "chrome": dict(c="#C9CDD2", r=.18, m=1), "carbon": dict(c="#131417", r=.40, m=.05, carbon=1), "black": dict(c="#0b0c0e", r=.30, m=.05), "mirror": dict(c="#0d0f12", r=.16, m=.08), "tip": dict(c="#d3d6da", r=.30, m=.45), "matte": dict(c="#0c0d0e", r=.95, m=.95), "reflex": dict(c="#4a0a0e", r=.15, m=0), "seat": dict(c="#26292e", r=.7, m=0), "cover": dict(c="#dce8f0", r=.05, m=0)}
 
 if __name__ == "__main__":
     glow = [[x - .02 + MOVE, y, s * z, .13, .08] for x, y, z in ((-2.14, .795, .45), (-2.07, .795, .585), (-1.94, .793, .715)) for s in (1, -1)]
     build("pc/amggt", "Mercedes-AMG GT 63 PRO for the PC version", dict(L=L, W=W, foot=.60, wsX=.84 + MOVE, glow=glow, mats=MATS), bodywork, canopy, extras, wheel,
-        front=FRONT, rear=REAR, hi=(20800, 4150), lo=(6200, 1100, 2500), move=MOVE, clear=True)
+        front=FRONT, rear=REAR, hi=(20250, 4150), lo=(6200, 1100, 2500), move=MOVE, clear=True)
