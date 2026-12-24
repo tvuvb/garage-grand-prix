@@ -20,7 +20,7 @@ async function open(browser, url, options) {
   const server = await serve(ROOT), browser = await chromium.launch();
   try {
     const phone = await open(browser, server.url, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
-    ok(!phone.files.some(f => /\/js\/pc\/(render|hud)|pc\.css/.test(f)), "a phone loads none of the PC files");
+    ok(!phone.files.some(f => /\/js\/pc\/(render|look|hud)|pc\.css/.test(f)), "a phone loads none of the PC files");
     ok(await phone.page.evaluate(() => !__game.picture && __game.settings.quality === 1 && !document.body.classList.contains("pc")), "a phone keeps its own graphics and controls");
     await phone.ctx.close();
 
@@ -38,6 +38,10 @@ async function open(browser, url, options) {
     await page.evaluate(() => __game.setCamera("driver")); await until((await car()).time + 0.3); await page.screenshot({ path: path.join(OUT, "pc-driver.png") });
     await page.evaluate(() => { wheel.axes[2] = 1; wheel.axes[5] = 0; wheel.axes[0] = 0.4; }); const t = (await car()).time; await until(t + 0.5);
     const slow = await car(); ok(slow.throttle < 0.05 && Math.abs(slow.brake - 0.5) < 0.05, "half the brake pedal is half the brake"); ok(slow.steer > 0.25 && slow.steer < 0.45, "the wheel steers by the amount it is turned");
+    // from Ultra to High in the middle of a race: the cars must stay solid (Ultra keeps a note in the paint's see-through channel)
+    await page.evaluate(() => { __game.setCamera("chase"); __game.applySetting("quality", 1); });
+    const solid = await page.evaluate(() => new Promise(done => { let n = 0; const look = () => { if (++n < 4) return requestAnimationFrame(look); const g = document.querySelector("#view").getContext("webgl2"), w = g.drawingBufferWidth, h = g.drawingBufferHeight, b = new Uint8Array(w * h * 4); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, b); let low = 0, lit = 0; for (let i = 0; i < b.length; i += 4) { if (b[i + 3] < 250) low++; if (b[i] > 20) lit++; } done({ low, lit }); }; requestAnimationFrame(look); }));
+    ok(solid.lit > 10000 && solid.low === 0, `Ultra can be switched off during a race (${solid.low} see-through pixels)`); await page.evaluate(() => __game.applySetting("quality", 2));
     await page.keyboard.press("Escape"); ok(await page.evaluate(() => __game.mode) === "pause", "Esc pauses");
     ok(!errors.length, ["no page or console errors", ...errors].join("\n  found: ")); await ctx.close();
     console.log("all passed");

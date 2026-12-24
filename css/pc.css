@@ -49,6 +49,7 @@
 
 /* driver's view: the car's own screen shows speed and gear, so only the pedals stay */
 .pc[data-cam="driver"] .land .dash { visibility: visible; padding: 14px; }
+.pc[data-cam="driver"] .race .draft { left: auto; right: 0; width: 96px; }
 .pc[data-cam="driver"] .dash p, .pc[data-cam="driver"] .leds { display: none; }
 
 .pc .lights { zoom: 1.5; }

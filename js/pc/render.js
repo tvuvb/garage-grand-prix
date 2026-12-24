@@ -2,6 +2,7 @@
 //   sun shadows (one map for the scenery, a finer one for the cars) and contact shading → light → glow and sun shafts → motion blur and grading.
 // Needs WebGL 2 with half-float buffers; createPicture() returns null without them and the game keeps the plain picture.
 import { DAY } from "../scenery-kit.js";
+import { dressTrack, asphalt, createReflections } from "./look.js";
 const THREE = window.THREE, CARS = 5;
 
 const VERT = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -12,7 +13,7 @@ const WORLD = `uniform sampler2D tDepth; uniform mat4 unproject;
 
 const SHADE = `
   ${LINEAR} ${NOISE} ${WORLD}
-  uniform sampler2D tScene, tFar, tNear, tAo; uniform mat4 farM, nearM, boxes[${CARS}]; uniform vec3 eye, sun, shade, sky, glare; uniform vec4 sizes[${CARS}]; uniform vec2 px; uniform float farTexel, reach, inside;
+  uniform sampler2D tScene, tFar, tNear, tAo, tRoad; uniform mat4 farM, nearM, boxes[${CARS}]; uniform vec3 eye, sun, shade, sky, glare; uniform vec4 sizes[${CARS}]; uniform vec2 px; uniform float farTexel, reach, inside, backlit;
   varying vec2 vUv;
   const vec2 DISC[8] = vec2[8](vec2(-0.33, 0.12), vec2(0.42, -0.31), vec2(-0.71, -0.45), vec2(0.18, 0.62), vec2(0.86, 0.29), vec2(-0.56, 0.78), vec2(-0.09, -0.88), vec2(0.62, 0.74));
   float lit(sampler2D map, mat4 m, vec3 p, float soft, float bias, float turn, bool smoothly) {
@@ -27,7 +28,7 @@ const SHADE = `
     return mix(1.0, s / 8.0, edge);
   }
   void main() {
-    vec3 col = lin(max(texture2D(tScene, vUv).rgb, 0.0)); float d = texture2D(tDepth, vUv).r;
+    vec4 drawn = texture2D(tScene, vUv); vec3 col = lin(max(drawn.rgb, 0.0)); float d = texture2D(tDepth, vUv).r;
     if (d >= 0.99999) { gl_FragColor = vec4(col, 0.0); return; }
     vec3 p = worldAt(vUv, d); float dist = distance(p, eye);
     // which car is this? 0 = scenery. The motion blur uses it to keep cars sharp that move along with us.
@@ -38,7 +39,7 @@ const SHADE = `
     float dl = texture2D(tDepth, vUv - vec2(px.x, 0.0)).r, dr = texture2D(tDepth, vUv + vec2(px.x, 0.0)).r, dn = texture2D(tDepth, vUv - vec2(0.0, px.y)).r, du = texture2D(tDepth, vUv + vec2(0.0, px.y)).r;
     vec3 ax = abs(dl - d) < abs(dr - d) ? p - worldAt(vUv - vec2(px.x, 0.0), dl) : worldAt(vUv + vec2(px.x, 0.0), dr) - p;
     vec3 ay = abs(dn - d) < abs(du - d) ? p - worldAt(vUv - vec2(0.0, px.y), dn) : worldAt(vUv + vec2(0.0, px.y), du) - p;
-    vec3 n = normalize(cross(ax, ay)); float facing = id > 0.0 ? smoothstep(0.18, 0.55, dot(n, sun)) : smoothstep(0.02, 0.3, dot(n, sun));
+    vec3 n = normalize(cross(ax, ay)); float facing = id > 0.0 ? (drawn.a < 0.52 ? drawn.a * 2.0 : smoothstep(0.18, 0.55, dot(n, sun))) : smoothstep(0.02, 0.3, dot(n, sun));
     float turn = noise(gl_FragCoord.xy) * 6.283, away = 1.0 - smoothstep(reach * 0.72, reach, dist);
     float low = 1.0 - smoothstep(3.5, 9.0, p.y);                                       // the leaves have their light painted in: only what is near the ground takes shadow
     vec3 lifted = p + n * (0.02 + dist * 0.0008);
@@ -47,9 +48,19 @@ const SHADE = `
     // asphalt: grey ground takes a faint sheen from the sky at a flat angle, and glitters towards a low sun
     float hi = max(col.r, max(col.g, col.b)), grey = 1.0 - smoothstep(0.10, 0.22, (hi - min(col.r, min(col.g, col.b))) / max(hi, 0.01));
     float road = id > 0.0 ? 0.0 : grey * (1.0 - smoothstep(0.03, 0.06, abs(p.y))) * (1.0 - smoothstep(0.16, 0.34, hi)) * (1.0 - smoothstep(120.0, 260.0, dist));
-    if (road > 0.0) { vec3 e = normalize(eye - p), hv = normalize(e + sun); float f = pow(1.0 - max(e.y, 0.0), 5.0), g = noise(floor(p.xz * 90.0)), near = 1.0 - smoothstep(6.0, 22.0, dist);
-      col *= 1.0 + (g - 0.5) * 0.22 * near * road;
+    if (road > 0.0) { vec3 e = normalize(eye - p), hv = normalize(e + sun); float f = pow(1.0 - max(e.y, 0.0), 5.0);
+      float stones = textureGrad(tRoad, p.xz / 2.6, dFdx(p.xz) / 2.6 * 0.7, dFdy(p.xz) / 2.6 * 0.7).r - 0.44, worn = textureLod(tRoad, p.xz / 71.0, 5.0).r + textureLod(tRoad, p.zx / 23.0, 5.5).r - 0.88, near = 1.0 - smoothstep(10.0, 45.0, dist), g = clamp(stones * 2.0 + 0.5, 0.0, 1.0);
+      col *= 1.0 + road * (stones * 1.25 + worn * 1.5);
       col += road * (sky * f * 0.10 + glare * pow(max(hv.y, 0.0), 90.0) * (0.75 + 0.5 * g * near) * (1.0 - dark)); }
+    // turf: tufts, and drier and lusher patches
+    float turf = id > 0.0 ? 0.0 : (1.0 - smoothstep(0.05, 0.12, abs(p.y))) * smoothstep(0.84, 0.95, col.g / max(col.r, 1e-3)) * (1.0 - smoothstep(3.2, 4.5, col.g / max(col.r, 1e-3))) * smoothstep(1.7, 2.3, col.g / max(col.b, 1e-3)) * (1.0 - smoothstep(120.0, 220.0, dist));
+    if (turf > 0.0) {
+      float tuft = textureGrad(tRoad, p.xz / 4.6, dFdx(p.xz) / 4.6 * 0.7, dFdy(p.xz) / 4.6 * 0.7).r + textureGrad(tRoad, p.zx / 1.7, dFdx(p.zx) / 1.7, dFdy(p.zx) / 1.7).r - 0.88, patch1 = textureLod(tRoad, p.xz / 90.0, 4.5).r + textureLod(tRoad, p.zx / 31.0, 5.0).r - 0.88;
+      col *= mix(vec3(1.0), (1.0 + tuft * 1.3) * (vec3(1.0) + patch1 * vec3(3.4, 1.8, 1.0)), turf);
+    }
+    // looking towards the sun we see the shaded side of things, with the sun behind us the lit side
+    float toward = dot(normalize(p.xz - eye.xz), normalize(sun.xz)) * smoothstep(0.8, 3.0, p.y) * (id > 0.0 ? 0.0 : 1.0) * backlit;
+    col *= mix(vec3(1.0), toward > 0.0 ? vec3(0.62, 0.60, 0.62) : vec3(1.14, 1.10, 1.02), abs(toward) * abs(toward));
     col *= mix(vec3(1.0), shade, dark);
     col *= mix(1.0, texture2D(tAo, vUv).r, 1.0 - smoothstep(60.0, 110.0, dist));
     gl_FragColor = vec4(col, id / 8.0);
@@ -104,7 +115,7 @@ const FINAL = `
       for (int i = 0; i < 12; i++) { vec2 uv = vUv + v * ((float(i) + 0.5 + j) / 12.0 - 0.5); vec4 t = texture2D(tLit, uv); float k = 1.0 - step(0.06, abs(t.a - c.a)); s += t.rgb * k; w += k; }
       c.rgb = s / w;
     }
-    vec3 col = c.rgb + texture2D(tGlow, vUv).rgb * 0.16 + texture2D(tShafts, vUv).r * beam;
+    vec3 col = c.rgb + texture2D(tGlow, vUv).rgb * 0.13 + texture2D(tShafts, vUv).r * beam;
     vec2 m = (vUv - mirror.xy) / mirror.zw;
     if (mirror.z > 0.0) {                                                                 // driver's view: the mirror
       vec2 e = abs(m - 0.5) * 2.0, r = max(e * vec2(mirror.z * size.x, mirror.w * size.y) * 0.5 - vec2(mirror.z * size.x, mirror.w * size.y) * 0.5 + mirror.w * size.y * 0.3, 0.0); float o = length(r) - mirror.w * size.y * 0.3, b = size.y * 0.007;
@@ -134,7 +145,7 @@ export function createPicture(renderer) {
   const FAR = 2048, NEAR = 2048, farMap = shadowMap(FAR), nearMap = shadowMap(NEAR), SPAN = 320, CLOSE = 70;
   const farCam = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 1, 700), nearCam = new THREE.OrthographicCamera(-CLOSE / 2, CLOSE / 2, CLOSE / 2, -CLOSE / 2, 1, 200);
   const unproject = M4(), project = M4(), before = M4(), boxes = mats(CARS), moved = mats(CARS), was = mats(CARS), sizes = Array.from({ length: CARS }, () => new THREE.Vector4()), sun = V3(), eye = V3();
-  const shade = pass(SHADE, { tScene: null, tDepth: null, tFar: farMap.depthTexture, tNear: nearMap.depthTexture, tAo: null, farM: M4(), nearM: M4(), unproject, boxes, sizes, eye, sun, shade: V3(), sky: V3(), glare: V3(), px: V2(), farTexel: 1 / FAR, reach: 210, inside: 0 });
+  const shade = pass(SHADE, { tScene: null, tDepth: null, tFar: farMap.depthTexture, tNear: nearMap.depthTexture, tAo: null, farM: M4(), nearM: M4(), unproject, boxes, sizes, eye, sun, shade: V3(), sky: V3(), glare: V3(), px: V2(), farTexel: 1 / FAR, reach: 210, inside: 0, backlit: 1, tRoad: asphalt() });
   const ao = pass(AO, { tDepth: null, unproject, project, eye, px: V2() }), aoBlur = pass(AO_BLUR, { tIn: null, tDepth: null, px: V2(), near: 0.1 });
   const bright = pass(BRIGHT, { tIn: null }), down = pass(DOWN, { tIn: null, px: V2() }), up = pass(UP, { tIn: null, tAdd: null, px: V2() });
   const shafts = pass(SHAFTS, { tDepth: null, tIn: null, at: V2(), aspect: 1 });
@@ -142,8 +153,9 @@ export function createPicture(renderer) {
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
 
+  const shine = createReflections(renderer);
   let W = 0, H = 0, T = {}, known = false, drawnAt = null, shadowOf = null, clock = 0;
-  const pic = { level: 3, render, dispose, forget() { known = false; }, refresh() { drawnAt = null; } };      // level: 3 all, 2 without contact shading and shafts, 1 also fewer edge samples
+  const pic = { level: 3, render, dispose, adopt: shine.adopt, dress: dressTrack, forget() { known = false; }, refresh() { drawnAt = null; } };      // level: 3 all, 2 without contact shading and shafts, 1 also fewer edge samples
 
   function size() {
     const s = renderer.getDrawingBufferSize(V2()); if (s.x === W && s.y === H && T.level === pic.level) return;
@@ -166,7 +178,7 @@ export function createPicture(renderer) {
     size(); clock += o.dt || 0; const auto = renderer.info.autoReset; renderer.info.autoReset = false; renderer.info.reset();
     camera.updateMatrixWorld(); eye.copy(camera.position); sun.set(...DAY.sun).normalize();
     project.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); unproject.copy(project).invert();
-    const S = shade.uniforms, tone = renderer.toneMapping, parts = o.scenery.group.children, me = o.models[o.player];
+    const full = pic.level > 2, S = shade.uniforms, tone = renderer.toneMapping, parts = o.scenery.group.children, me = o.models[o.player];
     const blobs = o.models.map(m => m.group.getObjectByName("shadow"));
 
     /* shadow maps */
@@ -175,7 +187,7 @@ export function createPicture(renderer) {
     if (!drawnAt || shadowOf !== o.scenery || Math.hypot(fx - drawnAt.x, fz - drawnAt.z) > 14) {      // the scenery stands still: only when we have moved on
       drawnAt = { x: fx, z: fz }; shadowOf = o.scenery; shade.uniforms.farM.value = aim(farCam, fx, fz, SPAN, FAR);
       const seen = parts.map(p => p.visible); parts.forEach(p => { if (p.isGroup) p.visible = true; });
-      const skip = []; o.scenery.group.traverse(m => { if (m.isMesh && (["ribbon", "floor", "ground", "sky"].includes(m.name) || m.material.isShaderMaterial)) skip.push(m); });
+      const skip = []; o.scenery.group.traverse(m => { if (m.isMesh && (["ribbon", "floor", "ground", "sky", "rubber"].includes(m.name) || m.material.isShaderMaterial)) skip.push(m); });
       hide([...skip, ...scene.children.filter(c => c !== o.scenery.group)], () => { renderer.setRenderTarget(farMap); renderer.clear(); renderer.render(scene, farCam); });
       parts.forEach((p, i) => { p.visible = seen[i]; });
     }
@@ -184,6 +196,11 @@ export function createPicture(renderer) {
     if (o.driver) me.setDriverView(false);                                                 // the cockpit model is cut open: its shadow must be the whole car's
     hide([...blobs, ...glow, ...scene.children.filter(q => !things.has(q))], () => { renderer.setRenderTarget(nearMap); renderer.clear(); renderer.render(scene, nearCam); });
     if (o.driver) me.setDriverView(true); S.inside.value = o.driver ? o.player + 1 : 0;
+
+    /* what the paint mirrors */
+    if (o.scenery.sky.material.uniforms?.time) o.scenery.sky.material.uniforms.time.value = clock;
+    shine.toSun.value.copy(sun); shine.strength.value = full && !o.driver ? 1 : 0;
+    if (full && !o.driver) shine.draw(scene, me, o.scenery, !known);
 
     /* where every car is, and how it got there since the last picture */
     for (let i = 0; i < CARS; i++) {
@@ -204,14 +221,14 @@ export function createPicture(renderer) {
 
     /* the picture itself */
     if (!before.known) before.known = true; if (!known) before.copy(project);
-    hide(blobs.filter((b, i) => i === o.player || Math.hypot(o.cars[i].x - c.x, o.cars[i].z - c.z) < 30), () => { renderer.setRenderTarget(T.scene); renderer.render(scene, camera); });
-    renderer.toneMapping = THREE.NoToneMapping; const depth = T.scene.depthTexture, full = pic.level > 2;
+    hide(blobs.filter((b, i) => i === o.player || Math.hypot(o.cars[i].x - c.x, o.cars[i].z - c.z) < 30), () => { shine.mark.value = 1; renderer.setRenderTarget(T.scene); renderer.render(scene, camera); shine.mark.value = 0; });
+    renderer.toneMapping = THREE.NoToneMapping; const depth = T.scene.depthTexture;
     if (full) {
       ao.uniforms.tDepth.value = depth; ao.uniforms.px.value.set(2 / W, 2 / H); run(ao, T.ao);
       aoBlur.uniforms.tIn.value = T.ao.texture; aoBlur.uniforms.tDepth.value = depth; aoBlur.uniforms.near.value = camera.near; aoBlur.uniforms.px.value.set(2 / W, 2 / H); run(aoBlur, T.ao2);
     }
     const low = DAY.sun[1] < 0.6; S.tScene.value = T.scene.texture; S.tDepth.value = depth; S.tAo.value = full ? T.ao2.texture : white; S.px.value.set(1 / W, 1 / H);
-    S.shade.value.set(...(low ? [0.36, 0.42, 0.56] : [0.34, 0.40, 0.52])); S.sky.value.set(...(low ? [0.95, 0.80, 0.62] : [0.62, 0.78, 1.0])); S.glare.value.set(...(low ? [0.62, 0.44, 0.24] : [0.22, 0.21, 0.19])); run(shade, T.lit);
+    S.shade.value.set(...(low ? [0.36, 0.42, 0.56] : [0.34, 0.40, 0.52])); S.backlit.value = low ? 1 : 0.35; S.sky.value.set(...(low ? [0.95, 0.80, 0.62] : [0.62, 0.78, 1.0])); S.glare.value.set(...(low ? [0.62, 0.44, 0.24] : [0.22, 0.21, 0.19])); run(shade, T.lit);
     bright.uniforms.tIn.value = T.lit.texture; run(bright, T.chain[0]);
     for (let i = 1; i < T.chain.length; i++) { const f = T.chain[i - 1]; down.uniforms.tIn.value = f.texture; down.uniforms.px.value.set(1 / f.width, 1 / f.height); run(down, T.chain[i]); }
     let from = T.chain[T.chain.length - 1]; for (let i = T.chain.length - 2; i >= 0; i--) { up.uniforms.tIn.value = from.texture; up.uniforms.tAdd.value = T.chain[i].texture; up.uniforms.px.value.set(0.5 / from.width, 0.5 / from.height); run(up, T.rise[i]); from = T.rise[i]; }
@@ -225,6 +242,6 @@ export function createPicture(renderer) {
     run(final, null);
     before.copy(project); known = true; renderer.toneMapping = tone; renderer.info.autoReset = auto;
   }
-  function dispose() { for (const k in T) T[k]?.dispose?.(); for (const t of [...(T.chain || []), ...(T.rise || []), farMap, nearMap]) t.dispose(); T = {}; W = H = 0; }
+  function dispose() { shine.dispose(); for (const k in T) T[k]?.dispose?.(); for (const t of [...(T.chain || []), ...(T.rise || []), farMap, nearMap]) t.dispose(); T = {}; W = H = 0; }
   return pic;
 }

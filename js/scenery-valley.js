@@ -165,13 +165,15 @@ function land(K) {
     const a = vertex(B, i, j), b = vertex(B, i + 1, j), c = vertex(B, i + 1, j + 1), d = vertex(B, i, j + 1);
     B.i.push(a, c, b, a, d, c);
   }
-  // dark tree patches on the slopes: low domes, six faces each
+  // dark tree patches on the slopes: low domes, six faces each; on a computer (K.groves) real clumps of trees in the same places
+  const groves = [];
   const CANOPY = [as("#46542a"), as("#56602f"), as("#3e4d2a"), as("#676a33")];
   for (let k = 0, made = 0, want = hi ? 1500 : 380; k < 40000 && made < want; k++) {
     const x = cx + (R() - 0.5) * RIM * 2, z = cz + (R() - 0.5) * RIM * 2, w = woods(x, z), h = ground(x, z);
     if (h < 2.5 || w < 0.5 && R() > 0.05 || Math.hypot(x - cx, z - cz) > RIM - 90) continue;
     made++;
     const B = sector(x, z), r = 3.5 + R() * R() * 6.5, top = r * (0.8 + R() * 0.5), col = CANOPY[(R() * 4) | 0], turn = R() * 6;
+    if (K.groves) { groves.push([x, z, r]); continue; }
     const ring = Array.from({ length: 6 }, (_, q) => { const a = turn + q * 1.047, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; return [px, ground(px, pz) + 0.1, pz, a]; });
     const apex = B.v(x, h + top, z, mul(col, 1.3), x / 9, z / 9);
     const low = ring.map(([px, py, pz, a]) => B.v(px, py, pz, mul(col, 0.95 * relief(Math.cos(a) * 0.7, 0.7, Math.sin(a) * 0.7)), px / 9, pz / 9));
@@ -195,6 +197,15 @@ function land(K) {
   const bush = (B, x, z, y, cast) => { const h = 1.1 + R() * 1.5; plant(B, x, z, y, h, h * (1.3 + R() * 0.5), 3, cast); };
   const round = (B, x, z, y, cast) => { const h = 4.5 + R() * 4; plant(B, x, z, y, h, h * (0.62 + R() * 0.2), R() < 0.5 ? 0 : 1, cast); };
   const poplar = (B, x, z, y, cast) => { const h = 13 + R() * 7; plant(B, x, z, y, h, h * 0.46, 2, cast); };
+  if (groves.length) {
+    const G = rng(52), stands = Array.from({ length: 6 }, () => new Build());
+    for (const [x, z, r] of groves) for (let k = 0, m = 2 + r * 0.45 | 0; k < m; k++) {
+      const a = G() * 6.28, d = Math.sqrt(G()) * r * 1.15, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, h = 4.5 + G() * 5 + r * 0.25, w = h * (0.8 + G() * 0.35), yaw = G() * 3.14, y = ground(px, pz) - 0.6, kind = G() < 0.55 ? 0 : 1;
+      const tint = mul(TINTS[(G() * 4) | 0], 0.66 + G() * 0.16), low = mul(tint, 0.6), u0 = kind / 4 + 0.002, u1 = (kind + 1) / 4 - 0.002, S = stands[Math.floor((Math.atan2(z - cz, x - cx) + Math.PI) / (Math.PI * 2) * 6) % 6];
+      for (let q = 0; q < 2; q++) { const b = yaw + q * 1.571, dx = Math.cos(b) * w / 2, dz = Math.sin(b) * w / 2; S.quad([px - dx, y, pz - dz], [px + dx, y, pz + dz], [px + dx, y + h, pz + dz], [px - dx, y + h, pz - dz], tint, [[u0, 0.002], [u1, 0.002], [u1, 0.998], [u0, 0.998]], [low, low, tint, tint]); }
+    }
+    stands.forEach((B, i) => { const m = B.mesh(mats.trees, "grove" + i, 1); if (m) group.add(m); });
+  }
   // along the barriers: scrub in patches, the odd small tree
   for (const side of [1, -1]) for (let s = R() * 9, k = 0; s < L; s += 6 + R() * 7, k++) {
     if (occupied(s, side) || vnoise(s / 60, side * 3.5) < 0.42) continue;

@@ -134,7 +134,7 @@ const PARK = {
   lamp: ["#ffd6a0", 1.25], fill: ["#c4d8f8", "#55503c", 0.45],
 };
 
-export function createScenery(track, { quality = 1 } = {}) {
+export function createScenery(track, { quality = 1, groves = false } = {}) {
   const T = track, N = T.n, L = T.length, hi = quality > 0, V = T.theme === "valley" ? VALLEY : null, Q = V || PARK, R = rng(Q.seed);
   setDay(Q);                                            // nothing of the last circuit's light is left over
   const SUN = DAY.sun, STANDS = Q.stands, PIT = Q.pitSpan, BRIDGE = Q.bridge, CHUNKS = Q.chunks;
@@ -209,7 +209,7 @@ export function createScenery(track, { quality = 1 } = {}) {
       splat(x + away[0] * reach * 0.5, z + away[1] * reach * 0.5, w * 0.3, w * 0.3, 0.4);
     }
   }
-  const kit = { T, N, L, hi, group, mats, tex, chunkAt, wrap, idx, at, headingAt, clear, splat, occupied, shaded, away, PIT, STANDS, mat };
+  const kit = { groves, T, N, L, hi, group, mats, tex, chunkAt, wrap, idx, at, headingAt, clear, splat, occupied, shaded, away, PIT, STANDS, mat };
   if (V) V.land(kit);                                    // hills, banks and planting
   if (!V) {
     const TINTS = [[1.18, 1.04, 0.78], [1.0, 0.96, 0.84], [1.42, 1.14, 0.66], [0.82, 0.82, 0.76], [1.75, 1.18, 0.55]];  // a few already turning

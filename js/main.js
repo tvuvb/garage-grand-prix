@@ -86,6 +86,7 @@ async function startRace(o) {
   settings.car = o.carId; settings.track = o.trackId; save();
   race = createRace({ track, playerId: o.carId, laps: o.laps, mode: o.mode, difficulty: o.difficulty, assists: { autoThrottle: settings.autoThrottle, steerHelp: settings.steerHelp } });
   models = race.cars.map(c => { const m = createCarModel(c.id, { lod: c.isPlayer || ultra() ? "hi" : "lo" }); scene.add(m.group); return m; });
+  if (picture && ultra()) { picture.dress(scenery, track); models.forEach((m, i) => picture.adopt(m, race.cars[i] === race.player)); }
   setCamera(settings.camera); rig.snap(race.player);
   renderer.compile(scene, camera); for (const m of old) { scene.remove(m.group); m.dispose(); }
   const record = o.mode === "trial" ? bests[bestKey(o)] : 0;
@@ -114,8 +115,8 @@ function applySetting(key, value) {
 }
 function buildWorld() {
   if (scenery) { scene.remove(scenery.group); scenery.group.traverse(o => { o.geometry?.dispose(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach(x => { x.map?.dispose(); x.dispose(); }); }); }
-  scenery = createScenery(track, { quality: settings.quality ? 1 : 0 });
-  scene.add(scenery.group); scene.fog = scenery.fog || null; lights = -1; picture?.refresh();
+  scenery = createScenery(track, { quality: settings.quality ? 1 : 0, groves: ultra() });
+  scene.add(scenery.group); scene.fog = scenery.fog || null; lights = -1; picture?.refresh(); if (picture && ultra()) picture.dress(scenery, track);
 }
 
 function handleEvents() {
@@ -203,5 +204,5 @@ canvas.addEventListener("webglcontextrestored", () => setTimeout(() => {   // af
 }, 0));
 
 function failed(e) { console.error(e); ui?.show("loading", { error: "Something went wrong while loading. Close the game and open it again." }); }
-window.__game = { get race() { return race; }, get renderer() { return renderer; }, get camera() { return camera; }, get scene() { return scene; }, get mode() { return mode; }, get rig() { return rig; }, settings, startRace, get track() { return track; }, get picture() { return picture; }, setCamera, CARS };
+window.__game = { get race() { return race; }, get renderer() { return renderer; }, get camera() { return camera; }, get scene() { return scene; }, get mode() { return mode; }, get rig() { return rig; }, settings, startRace, get track() { return track; }, get picture() { return picture; }, setCamera, applySetting, CARS };
 boot().catch(failed);
