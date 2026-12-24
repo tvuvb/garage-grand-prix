@@ -113,8 +113,8 @@ def line(m, g, where, size, only):                                 # a shut line
 
 def bodywork():
     b = shell(*cage(len(XS) - 1, len(A) - 1, 5, btop, bskirt), 2, "paint"); clean = Mesh(b.P, b.N, b.T, b.S, b.U); fade = lambda y, lo, hi: np.clip((y - lo) / (hi - lo), 0, 1)
-    for edge, deep, wide, x0, x1, top_ in ((LEDGE, DENT, curve([(-.08, .080), (.3, .055), (.6, .032), (1.0, .024)]), -.08, 1.12, .42), (FLARE, DENTR, curve([(-2.10, .050), (-1.85, .036), (-1.5, .028)]), -2.10, -1.34, .45)):      # creases: the side folds inwards under them, softly where they start
-        b.refine(lambda P: np.maximum.reduce([abs(P[:, 1] - edge(P[:, 0]) + wide(P[:, 0]) / 2), .55 - P[:, 2], x0 - P[:, 0], P[:, 0] - x1]), .016, 2.5, 5); x, y, z = b.P.T; t = np.clip((edge(x) - y) / wide(x), 0, 1); d = np.where((z > .55) & (x > x0) & (x < x1), deep(x) * t * t * (3 - 2 * t) * fade(y, .20, top_), 0); b.P[:, 2] -= d; n = b.normals(); b.N[d > 0] = n[d > 0]
+    for edge, deep, wide, x0, x1, top_ in ((LEDGE, DENT, curve([(-.08, .110), (.3, .095), (.6, .090), (1.0, .095)]), -.08, 1.12, .42), (FLARE, DENTR, curve([(-2.10, .070), (-1.85, .070), (-1.5, .075)]), -2.10, -1.34, .45)):      # creases: the side folds inwards under them, softly where they start, and lit halfway to the smooth side so that white stays white
+        b.refine(lambda P: np.maximum.reduce([abs(P[:, 1] - edge(P[:, 0]) + wide(P[:, 0]) / 2), .55 - P[:, 2], x0 - P[:, 0], P[:, 0] - x1]), .024, 2.5, 5); x, y, z = b.P.T; t = np.clip((edge(x) - y) / wide(x), 0, 1); d = np.where((z > .55) & (x > x0) & (x < x1), deep(x) * t * t * (3 - 2 * t) * fade(y, .20, top_), 0); b.P[:, 2] -= d; n = b.normals(); b.N[d > 0] = unit(.35 * n + .65 * b.N)[d > 0]
     FLANK[:] = [Mesh(b.P, b.N, b.T, b.S, b.U)]
     b.cut(lambda P: np.maximum.reduce([sdf(BONNET, P[:, 0], P[:, 2]), -sdf(WHITE, P[:, 0], P[:, 2]), .53 - P[:, 1]]), "carbon", size=.018)
     b.cut(lambda P: np.maximum.reduce([abs(P[:, 1] - STRIPE(P[:, 0])) - .046, .6 - P[:, 2], abs(P[:, 0]) - 1.0]), "black", ["paint"], size=.05)      # door stripe
@@ -140,7 +140,7 @@ def bodywork():
     line(b, lambda P: P[:, 1] - curve([(.39, .5505), (.411, .551), (.512, .548), (.591, .549), (.672, .553), (.756, .557), (.80, .559), (.88, .552), (.95, .545)])(P[:, 2]), lambda P: (P[:, 0] > 1.52) & (P[:, 2] > .385), .03, ["paint"])      # over the bumper
     line(b, lambda P: P[:, 0] - DOORF(P[:, 1]), lambda P: (P[:, 2] > .55) & (P[:, 1] > .60) & (abs(P[:, 0] - .65) < .12), .04, skin)
     rear = lambda P: sdf(np.vstack([DOORR, [(.75, .92)]]), P[:, 0], P[:, 1]); line(b, rear, lambda P: (P[:, 2] > .55) & (P[:, 0] < .66) & (P[:, 1] < .885), .035, skin)
-    line(b, lambda P: P[:, 2] - curve([(-1.90, .715), (-1.872, .686), (-1.840, .632), (-1.818, .575), (-1.804, .50), (-1.790, .401)])(P[:, 0]), lambda P: (P[:, 0] < -1.79) & (P[:, 1] > .77) & (P[:, 0] > -1.90) & (P[:, 2] > .41), .03, skin)      # tail lid
+    lid = curve([(-1.90, .715), (-1.872, .686), (-1.840, .632), (-1.818, .575), (-1.804, .50), (-1.790, .401)]); line(b, lambda P: (P[:, 2] - lid(P[:, 0])) / np.hypot(1, (lid(P[:, 0] + .002) - lid(P[:, 0] - .002)) / .004), lambda P: (P[:, 0] < -1.79) & (P[:, 1] > .77) & (P[:, 0] > -1.90) & (P[:, 2] > .41), .02, skin)      # tail lid
     line(b, lambda P: P[:, 1] - curve([(-1.65, .771), (-1.48, .762), (-1.39, .752), (-1.33, .728)])(P[:, 0]), lambda P: (P[:, 2] > .7) & (P[:, 0] > -1.65) & (P[:, 0] < -1.30), .035, skin)
     line(b, lambda P: np.hypot(P[:, 0] - .921, (P[:, 1] - .764) * 1.0 / .86) - .088, lambda P: (P[:, 2] > .6) & (abs(P[:, 0] - .92) < .12) & (P[:, 1] > .62), .03, ["paint"])      # fuel flap
     h = b.cut(side(HANDLE), size=.02); b.pocket(h, move(0, 0, .008), "inner", "inner"); line(b, side(HANDLE), lambda P: (P[:, 2] > .6) & (abs(P[:, 0] + .37) < .16) & (abs(P[:, 1] - .70) < .05), .02, skin)
@@ -152,7 +152,7 @@ COWL = curve([(0, 1.055), (.20, 1.030), (.35, 1.000), (.445, .950), (.493, .917)
 REARZ = curve([(-1.5, .40), (-1.2, .50), (-1.0, .62)])
 
 def canopy():
-    c = shell(*cage(len(CX) - 1, len(CA) - 1, 4, ctop, cskirt), 2, "paint"); smooth = Mesh(c.P, c.N, c.T, c.S, c.U); gone = lambda P: np.minimum(P[:, 2] / .55, 1) ** 2; header = lambda P: .168 - .020 * gone(P)
+    c = shell(*cage(len(CX) - 1, len(CA) - 1, 4, ctop, cskirt), 2, "paint"); x, y, z = c.P.T; k = (x < -.95) & (y > .90) & (abs(z - .50) < .07); c.N[k, 1] = np.maximum(c.N[k, 1], .45); c.N = unit(c.N); smooth = Mesh(c.P, c.N, c.T, c.S, c.U); gone = lambda P: np.minimum(P[:, 2] / .55, 1) ** 2; header = lambda P: .168 - .020 * gone(P)
     c.cut(lambda P: np.maximum.reduce([P[:, 2] - SEAM(P[:, 0]), -.90 - P[:, 0], P[:, 0] - .20, .95 - P[:, 1]]), "carbon", size=.045)      # black roof
     c.cut(lambda P: np.maximum(P[:, 2] - PILLAR(P[:, 0]), header(P) - P[:, 0]), "glass", size=.03)
     c.cut(lambda P: np.maximum(sdf(DLO, P[:, 0], P[:, 1]), .40 - P[:, 2]), "glass", size=.025)
@@ -195,6 +195,7 @@ def extras(clean, roof):
     row = [fx(y, z) - [.016, 0, .002] for z, y in ((.490, .3755), (.55, .3825), (.61, .3905), (.668, .398))]; fine.add(tube(row, .0045, "lamp", 6)); m.add(tube([p - [.006, 0, 0] for p in row], .008, "steel2", 6))
     # vanes over the outlets in the bonnet
     for x0, k in ((1.505, .8), (1.60, 1), (1.695, .95)): a = path((x0, .195), (x0 + .035, .235), (x0 + .085, .285 + .01 * k), n=4); hi = np.array([(x, top(x, z) - .003 - .020 * t, z) for (x, z), t in zip(a, np.linspace(0, 1, len(a)))]); m.add(blade(hi, hi + [.030, -.034, -.004], .007, "carbon"))
+    m.add(tube([(float(COWL(z)) + .004, top(float(COWL(z)) + .012, z) + .0045, z) for z in np.linspace(0, .34, 12)], .0045, "black", 5))      # rubber seal along the rear edge of the bonnet
     # louvres on the front wings: two black blades, flush in front, standing proud behind
     def skin(x, u): p = VC + VU * u + [x - VC[0], 0, 0]; q = body(tuple(p + VN), tuple(-VN)); return np.array(q)
     across = lambda x, y, z: float((np.array([x, y, z]) - VC) @ VU)
@@ -235,7 +236,7 @@ def extras(clean, roof):
     rise = curve([(0, 0), (.72, 0), (.79, .35), (.838, .95)])      # its underside curves up into the side plates
     m.add(outward(grid([[(-1.842 - u, 1.203 + v + max(0, .017 - v) * float(rise(z)) * min(1, u / .05), z) for u, v in foil] for z in (0, .2, .4, .6, .72, .76, .79, .81, .826, .838)], "carbon", closed=True)))
     flap = [(0, .000), (.004, .008), (.025, .017), (.06, .028), (.10, .042), (.135, .056), (.160, .066), (.162, .061), (.14, .046), (.10, .024), (.06, .006), (.025, -.003), (.006, -.004)]      # set high enough for light to show through the slot
-    m.add(outward(grid([[(-2.072 - u, 1.2525 + v * 1.04, z) for u, v in flap] for z in (0, .2, .4, .6, .75, .826)], "carbon", closed=True)))
+    m.add(outward(grid([[(-2.072 - u, 1.2550 + v * 1.00, z) for u, v in flap] for z in (0, .2, .4, .6, .75, .826)], "carbon", closed=True)))
     for x in (-1.965, -2.045): m.add(box((x - .009, 1.216, .280), (x + .009, 1.292, .292), "carbon"))
     plate_z = lambda v: .834 + .004 * np.clip((1.24 - v) / .10, 0, 1) - .014 * np.clip((v - 1.245) / .07, 0, 1) ** 1.5
     plate = path((-2.236, 1.321), (-2.240, 1.311), (-2.238, 1.285), (-2.222, 1.258), (-2.138, 1.200), (-2.050, 1.155), (-2.015, 1.146), (-1.765, 1.134), (-1.758, 1.140), (-1.793, 1.212), (-1.828, 1.278), (-1.850, 1.296), (-1.900, 1.304), (-2.10, 1.318), n=3); m.add(outward(prism(plate, lambda u, v, w: (u, v, plate_z(v) + w), "paint", .014)))
@@ -244,10 +245,10 @@ def extras(clean, roof):
     # ducktail: the lid rises from the engine grille to a sharp lip, straight across the car with short round ends; under it a hollow face falls to the shelf over the light bar
     lipx, lipy, footx, front_ = curve([(0, -2.186), (.20, -2.182), (.30, -2.174), (.36, -2.165), (.42, -2.146), (.464, -2.106)]), curve([(0, .930), (.20, .926), (.30, .923), (.36, .920), (.42, .914), (.464, .897)]), curve([(0, -2.112), (.30, -2.100), (.42, -2.076), (.464, -2.046)]), curve([(0, -1.962), (.12, -1.960), (.24, -1.947), (.345, -1.922), (.40, -1.892), (.464, -1.858)]); lid, face = [], []
     for z, s in [(z, 1) for z in (0, .06, .12, .18, .24, .29, .33, .36, .39, .41, .43, .448, .464)] + [(.464 + .034 * np.sin(a), np.cos(a)) for a in (.35, .7, 1.0, 1.25, 1.42, 1.57)]:
-        w = min(z, .464); x, y, a, f = float(lipx(w)), float(lipy(w)), float(front_(w)), float(footx(w)); x += .040 * (1 - s); ya = top(a, z); dy = (ya - top(a + .03, z)) / -.03; hold = lambda u, v: (u, top(u, z) + max(.0022, (v - top(u, z)) * s), z); yf = top(f, z) + .0022
+        w = min(z, .464); x, y, a, f = float(lipx(w)), float(lipy(w)), float(front_(w)), float(footx(w)); f += .045 * (1 - s); x += (f - .004 - x) * (1 - s); ya = top(a, z); dy = (ya - top(a + .03, z)) / -.03; hold = lambda u, v: (u, top(u, z) + max(.0022, (v - top(u, z)) * s), z); yf = top(f, z) + .0022
         lid.append([hold(u, ya + dy * (u - a) + (y - ya - dy * (x - a)) * t ** 2.3) for t in (0, .2, .4, .55, .7, .82, .92, 1) for u in (a + (x - a) * t,)])
         face.append([lid[-1][-1]] + [hold(x + (f - x) * (t - .22 * np.sin(np.pi * t) * (1 - t)), y - .004 + (yf - y + .004) * t) for t in (.02, .12, .25, .4, .55, .7, .85, .94)] + [(f + .012, top(f + .012, z) - .001, z)])
-    m.add(facing(grid(lid, "paint"), (-2.0, 4, .2))); m.add(facing(grid(face, "inner"), (-5, .9, .2)))
+    m.add(facing(grid(lid, "paint"), (-2.0, 4, .2))); g = facing(grid(face, "inner"), (-5, .9, .2)); g.N = unit(g.N + [0, .8, 0]); m.add(g)      # lit from behind rather than from the road, so that it stays white
     # engine cover: ribs from the glass back to the lid, a third brake light in two strips
     on = lambda x, z, h: (x, top(x, z) + h, z)
     for z in (.105, .165, .225, .355, .405): m.add(outward(prism([(-1.60, -.01), (-1.63, .012), (-1.72, .022), (-1.86, .020), (-1.925 + .25 * max(0, z - .25), -.002), (-1.80, -.012)], lambda u, v, w: (u, top(u, z) + v, z + w), "black", .012)))
@@ -312,5 +313,5 @@ MATS = {**PC_MATS, "pipe": dict(c="#34373b", r=.36, m=.75), "bowl": dict(c="#596
 if __name__ == "__main__":
     MOVE = .05                                                     # the photos put the axles where the phone car has them, but the real tail is longer than the nose: this centres the car on the origin
     glow = [[MOVE - 2.22, .790, s * z, .15, .06] for z in (.10, .30, .48) for s in (1, -1)] + [[MOVE - 2.02, .775, s * .62, .15, .06] for s in (1, -1)]
-    build("pc/gt3rs", "Porsche 911 GT3 RS for the PC version", dict(L=L, W=W, foot=.69, wsX=1.10 + MOVE, glow=glow, mats=MATS), bodywork, canopy, extras, wheel,
-        front=FRONT, rear=REAR, hi=(25200, 4700), lo=(6400, 1100, 2600), crease=1.35, move=MOVE, clear=True)
+    build("pc/gt3rs", "Porsche 911 GT3 RS for the PC version", dict(L=L, W=W, foot=.69, wsX=1.07 + MOVE, glow=glow, mats=MATS), bodywork, canopy, extras, wheel,
+        front=FRONT, rear=REAR, hi=(23900, 4600), lo=(6400, 1100, 2600), crease=1.35, move=MOVE, clear=True)
