@@ -1,5 +1,5 @@
 // All driving checks with pass/fail: node test/sim/run.mjs   (about half a minute)
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { track as T, CARS, DT, straight, braking, cornering, slideTest, onPad, drive, pad } from "./bench.mjs";
 import { lapTimes } from "./circuits.mjs";
@@ -190,9 +190,10 @@ for (const [name, assists, dt] of [["steering help off", { steerHelp: false }, D
   delete globalThis.window;
 }
 // ── sculpted car models (tools/blender/one1.py and the other recipes, packed by carpack.py): checked once the file is there ──
-for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs", "pc/p1gtr"]) {
+const detailed = readdirSync(new URL("../../js/models/pc/", import.meta.url)).filter(f => f.endsWith(".js")).map(f => "pc/" + f.slice(0, -3));      // the PC version's own models
+for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs", ...detailed]) {
   const [full, light, size] = id.startsWith("pc/") ? [100000, 22000, 900] : [45000, 10000, 700];
-  const high = { amggt: 1.36, gt3rs: 1.33 }[id] || 1.3;            // real heights: the AMG 1.354 m, the 911 with its wing 1.322 m
+  const high = { amggt: 1.36, gt3rs: 1.33 }[id.replace("pc/", "")] || 1.3;            // real heights: the AMG 1.354 m, the 911 with its wing 1.322 m
   const file = new URL(`../../js/models/${id}.js`, import.meta.url); if (!existsSync(file)) continue;
   const { CAR, DATA } = await import(file), buf = gunzipSync(Buffer.from(DATA, "base64")), tris = { hi: 0, lo: 0 }, lo = [0, 0, 0], hi = [0, 0, 0]; let badIndex = 0, badNormal = 0, noMat = 0;
   for (const q of CAR.parts) {
