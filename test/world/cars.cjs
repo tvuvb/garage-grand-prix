@@ -7,7 +7,7 @@ const { chromium } = require("playwright"), serve = require("./serve.cjs"), path
   console.log("loadModels ms", await p.evaluate("api.loadMs"));
   const ids = process.argv[2] ? process.argv[2].split(",") : ["one1", "gt3rs", "amggt", "murcielago", "p1gtr"], out = f => path.join(__dirname, "shots", f);
   for (const id of ids) {
-    for (const lod of ["hi", "lo"]) for (const view of ["q", "side", "rear"]) {
+    for (const lod of ["hi", "lo"]) for (const view of ["q", "side", "rear", "rq", "front"]) {
       const info = await p.evaluate(([id, lod, view]) => api.car(id, lod, view, { wheelSteer: view === "q" ? 0.4 : 0, brake: view === "rear" ? 1 : 0 }), [id, lod, view]);
       if (view === "q") console.log(id, lod, JSON.stringify(info));
       await p.screenshot({ path: out(`car-${id}-${lod}-${view}.png`) });

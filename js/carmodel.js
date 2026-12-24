@@ -1,6 +1,7 @@
 // Car models for the race and the showroom, made by the garage engine (garage/car3d.js) and merged into a few meshes:
 // hi: paint, everything else, wheels, shadow (+ livery / headlamp covers) · lo: body, wheels, shadow.
 // The four wheels live in one mesh; a vertex shader spins and steers each about its own hub, so calipers stay put.
+// A car with a sculpted model in models/ (packed by tools/blender/carpack.py) uses that instead, at both levels of detail.
 import { carById } from "./cars.js";
 const THREE = window.THREE;
 
@@ -15,16 +16,35 @@ const RECORDS = {
 const PAINT = new Set(["paint", "two", "paint2v", "stripe", "side", "lower", "accent", "accent2", "orange"]);
 let porsche = null, outdoorEnv = null;
 
+/* ── sculpted models ── */
+const MODELS = { one1: "./models/one1.js" }, packed = {};
+// if it can't be had, the car built from the garage engine stands in
+async function loadPacked(id) {
+  if (typeof DecompressionStream !== "function") return;
+  try {
+    const { CAR, DATA } = await import(MODELS[id]);
+    const s = atob(DATA), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    const buf = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), pad = n => n + (-n & 3);
+    const list = CAR.parts.map(q => {
+      let o = q.o; const p = new Int16Array(buf, o, q.v * 3), pos = new Float32Array(q.v * 3), nor = new Float32Array(q.v * 3), ao = new Uint8Array(q.v);
+      o += pad(q.v * 6); const n = new Int8Array(buf, o, q.v * 4); o += q.v * 4;
+      for (let v = 0; v < q.v; v++) { for (let k = 0; k < 3; k++) { pos[v * 3 + k] = p[v * 3 + k] / 10000; nor[v * 3 + k] = n[v * 4 + k] / 127; } ao[v] = Math.round(n[v * 4 + 3] * 255 / 127); }
+      return { lod: q.lod, at: q.at, slot: q.n, sym: q.sym, pos, nor, ao, index: q.w === 2 ? new Uint16Array(buf, o, q.i) : new Uint32Array(buf, o, q.i) };
+    });
+    packed[id] = { head: CAR, list };
+  } catch (e) { console.warn("car model", id, e.message); }
+}
+
 export async function loadModels() {
   const need = [["CAR_SPECS", "specs.js"], ["Car3D", "car3d.js"], ["Detail3D", "detail3d.js"]];
   for (const [name, file] of need) if (!window[name]) await new Promise((ok, no) => {
     const s = document.createElement("script"); s.src = new URL("../garage/" + file, import.meta.url).href; s.onload = ok; s.onerror = no; document.head.appendChild(s);
   });
-  porsche = await window.Detail3D.load(PORSCHE);           // null if it can't load: the light model stands in
+  [porsche] = await Promise.all([window.Detail3D.load(PORSCHE), ...Object.keys(MODELS).map(loadPacked)]);   // null if it can't load: the light model stands in
 }
 
 /* ── merged geometry ── */
-function Merge(extra) { this.p = []; this.n = []; this.c = []; this.s = []; this.i = []; this.extra = extra ? { aHub: [], aRot: [] } : null; this.count = 0; }
+function Merge(extra) { this.p = []; this.n = []; this.c = []; this.s = []; this.i = []; this.extra = extra ? { aHub: [], aRot: [] } : null; this.a = []; this.count = 0; }
 // append triangles of g (all, or those listed in tris) with one colour and surface [rough, metal, tail, lamp]
 Merge.prototype.add = function (g, color, surf, opt = {}) {
   const P = g.attributes.position, zs = opt.wide || 1, N = g.attributes.normal, I = g.index ? g.index.array : null, tris = opt.tris, map = new Map(), hub = opt.hub;
@@ -38,6 +58,7 @@ Merge.prototype.add = function (g, color, surf, opt = {}) {
       this.p.push(P.getX(v) * flip - (hub ? hub.cx || 0 : 0), P.getY(v) - (hub ? hub.cy || 0 : 0), P.getZ(v) * flip * zs - (hub ? hub.cz || 0 : 0));
       this.n.push(N.getX(v) * flip, N.getY(v), N.getZ(v) * flip);
       this.c.push(color.r, color.g, color.b); if (opt.mirror && opt.mirror(P.getX(v), P.getY(v), P.getZ(v))) this.s.push(surf[0], surf[1], surf[2], -1); else this.s.push(...surf);
+      if (opt.ao) this.a.push(opt.ao[v], opt.carbon ? 255 : 0, opt.flake ? 255 : 0, 0);
       if (hub) { this.extra.aHub.push(hub.x, hub.y, hub.z); this.extra.aRot.push(opt.spin ? 1 : 0, hub.front ? 1 : 0); }
     }
     this.i.push(at);
@@ -48,6 +69,7 @@ Merge.prototype.geometry = function () {
   const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.Float32BufferAttribute(a, n);
   g.setAttribute("position", F(this.p, 3)); g.setAttribute("normal", F(this.n, 3)); g.setAttribute("color", F(this.c, 3)); g.setAttribute("aSurf", F(this.s, 4));
   if (this.extra) for (const k in this.extra) g.setAttribute(k, F(this.extra[k], k === "aHub" ? 3 : 2));
+  if (this.a.length) g.setAttribute("aAo", new THREE.Uint8BufferAttribute(this.a, 4, true));   // occlusion, carbon weave, metal flakes
   g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1));
   g.computeBoundingSphere();
   if (this.extra) g.boundingSphere.set(new THREE.Vector3(0, 0.4, 0), 3.2);   // positions are hub-relative
@@ -94,12 +116,43 @@ function raise(g) {
   const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.BufferAttribute(A, 3)); o.setAttribute("normal", g.attributes.normal); o.setIndex(g.index); return o;
 }
 
+// one stored part as a geometry; side -1 mirrors it across the car (and turns its triangles back the right way out)
+function piece(q, side) {
+  let pos = q.pos, nor = q.nor, index = q.index;
+  if (side < 0) {
+    pos = pos.slice(); nor = nor.slice(); index = index.slice();
+    for (let i = 2; i < pos.length; i += 3) { pos[i] = -pos[i]; nor[i] = -nor[i]; }
+    for (let i = 0; i < index.length; i += 3) { index[i + 1] = q.index[i + 2]; index[i + 2] = q.index[i + 1]; }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g;
+}
+function sculpted(model, lod) {
+  const hi = lod === "hi", head = model.head, hubs = head.hubs;
+  const paint = new Merge(), body = new Merge(), wheels = new Merge(true), cover = new Merge();
+  for (const q of model.list) {
+    if (q.lod !== lod || q.slot === "cover" && !hi) continue;                 // rivals do without the clear covers: one draw call less
+    const m = head.mats[q.slot], color = new THREE.Color(m.c).convertSRGBToLinear(), surf = surfOf(q.slot, { roughness: m.r, metalness: m.m });
+    if (q.slot !== "glass") surf[0] = m.r;
+    const opt = { ao: q.ao, carbon: m.carbon, flake: m.flake };
+    if (q.at === "body") {
+      const into = q.slot === "cover" ? cover : hi && m.paint ? paint : body;
+      for (const side of q.sym ? [1, -1] : [1]) into.add(piece(q, side), color, surf, opt);
+    } else {
+      const h = q.at === "wf" ? hubs.f : hubs.r;
+      for (const side of [1, -1]) wheels.add(piece(q, side), color, surf, Object.assign({ hub: { x: h[0], y: h[1], z: side * h[2], front: q.at === "wf" }, spin: q.slot !== "caliper" }, opt));
+    }
+  }
+  const glass = cover.geometry();
+  return { paint: paint.geometry(), body: body.geometry(), wheels: wheels.geometry(), glow: halos(head.glow), cover: glass ? [glass] : [], foot: head.foot, L: head.L, W: head.W, wsX: head.wsX, packed: true };
+}
+
 /* ── one car's geometry, shared by every copy of it ── */
 const cache = new Map();
 function parts(id, lod) {
   const key = id + "|" + lod; let v = cache.get(key); if (v) return v;
   const Car3D = window.Car3D, hi = lod === "hi";
   const look = Object.assign(Car3D.look(RECORDS[id]), { livery: null, number: null, side: null });       // graphics are part of the shape (car3d.js section 5b)
+  if (packed[id]) return finish(key, Object.assign(sculpted(packed[id], lod), { look }));
   const detailed = hi && id === "gt3rs" && porsche;
   const paint = new Merge(), body = new Merge(), wheels = new Merge(true), cover = [];
   const mat = slot => detailed ? Car3D.detailMat(slot, look) : Car3D.material(slot, look);
@@ -145,17 +198,47 @@ function parts(id, lod) {
       wheels.add(g.wheelSet[slot], m.color, surfOf(slot, m), { hub: { x: w.x, y: w.y, z: w.z - Math.sign(w.z) * w.r * 0.38 * (w.wide - 1), front: w.front }, flip: w.flip, wide: w.wide, spin: slot !== "caliper" });
     }
   }
-  v = { paint: paint.geometry(), body: body.geometry(), wheels: wheels.geometry(), glow: halos(glow), cover, foot, L, W, wsX, look, detailed };
+  return finish(key, { paint: paint.geometry(), body: body.geometry(), wheels: wheels.geometry(), glow: halos(glow), cover, foot, L, W, wsX, look, detailed });
+}
+function finish(key, v) {
   // for the driver's view: height of the bonnet at the foot of the windscreen, and of the front wings
   let cut = 0.5, wing = 0.5;
-  for (const g of [v.paint, v.body]) if (g) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i) - wsX, y = P.getY(i), z = Math.abs(P.getZ(i)); if (x > -0.02 && x < 0.16 && z < 0.3 && y < 1.08) cut = Math.max(cut, y); if (x > 0.05 && z > 0.6 && y < 1.08) wing = Math.max(wing, y); } }
+  for (const g of [v.paint, v.body]) if (g) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i) - v.wsX, y = P.getY(i), z = Math.abs(P.getZ(i)); if (x > -0.02 && x < 0.16 && z < 0.3 && y < 1.08) cut = Math.max(cut, y); if (x > 0.05 && z > 0.6 && y < 1.08) wing = Math.max(wing, y); } }
   v.cutY = cut; v.wingY = wing;
   cache.set(key, v);
   return v;
 }
 
 /* ── materials ── */
-function patch(m, uniforms, wheel) {
+// Packed cars only (ao 1, or 2 close up): baked shade, and close up a carbon weave and metal flakes worked out per pixel from
+// where the point is on the part, fading to their average before they are finer than the screen.
+const WEAVE = `float ggTone = 1.0;
+{
+  vec3 dp = fwidth(vTexP); float px = max(dp.x, max(dp.y, dp.z));              // metres a pixel
+  if (vAo.y > 0.5) {                                                          // 2x2 twill, 6 mm tows
+    vec3 an = abs(vTexN);
+    vec2 q = (an.y >= an.x && an.y >= an.z ? vTexP.xz : an.z >= an.x ? vTexP.xy : vTexP.zy) / 0.006, f = fract(q);
+    float warp = step(mod(floor(q.x) + floor(q.y), 4.0), 1.5), fade = 1.0 - smoothstep(0.25, 0.7, px / 0.006);
+    float tow = mix(0.65, 1.35, warp) * (0.6 + 0.628 * sin(3.14159 * mix(f.y, f.x, warp)));   // averages 1
+    ggTone = mix(1.0, tow, fade);
+    diffuseColor.rgb = max(diffuseColor.rgb * ggTone + 0.006 * (ggTone - 1.0), 0.0);
+    roughnessFactor += mix(0.06, -0.06, warp) * fade;
+  }
+  if (vAo.z > 0.5) {                                                          // flakes, 4 mm
+    float fade = 1.0 - smoothstep(0.35, 1.0, px / 0.004);
+    vec3 h = fract(floor(vTexP / 0.004 + 0.37) * vec3(0.1031, 0.1030, 0.0973)); h += dot(h, h.yxz + 33.33); h = fract((h.xxy + h.yxx) * h.zyx) - 0.5;
+    diffuseColor.rgb *= 1.0 + 0.16 * h.x * fade;
+    normal = normalize(normal + h * 0.07 * fade);
+  }
+}
+`;
+const SHADE = `{
+  float so = mix(1.0, vAo.x, 0.85), d = mix(1.0, vAo.x, 0.25);
+  reflectedLight.indirectDiffuse *= vAo.x; reflectedLight.indirectSpecular *= so; clearcoatSpecular *= so;
+  reflectedLight.directDiffuse *= d; reflectedLight.directSpecular *= d;
+}
+`;
+function patch(m, uniforms, wheel, ao = 0) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     const vs = "attribute vec4 aSurf;\nvarying vec4 vSurf;\nvarying vec3 vLocal;\n" + (wheel ? `attribute vec3 aHub; attribute vec2 aRot; uniform float uSpin, uSteer;
@@ -175,8 +258,17 @@ function patch(m, uniforms, wheel) {
       .replace("#include <emissivemap_fragment>", `float core = step(1.5, vSurf.z), lens = step(0.5, vSurf.z) - core;
         totalEmissiveRadiance += lens * mix(vec3(0.045, 0.0, 0.001), vec3(0.62, 0.0, 0.004), uBrake) + core * mix(vec3(0.42, 0.006, 0.008), vec3(2.3, 0.09, 0.07), uBrake) + diffuseColor.rgb * max(vSurf.w, 0.0) * 0.55;
         diffuseColor.rgb *= 1.0 - 0.55 * step(0.5, vSurf.z);`);
+    if (!ao) return;
+    const vary = "varying vec4 vAo; varying vec3 vTexP, vTexN;\n", after = (a, code) => { sh.fragmentShader = sh.fragmentShader.replace(a, a + "\n" + code); };
+    sh.vertexShader = "attribute vec4 aAo;\n" + vary + sh.vertexShader.replace("vSurf = aSurf;", "vSurf = aSurf; vAo = aAo; vTexP = position; vTexN = normal;");
+    sh.fragmentShader = vary + sh.fragmentShader;
+    after("#include <lights_fragment_end>", SHADE);
+    if (ao > 1) {
+      sh.fragmentShader = sh.fragmentShader.replace("#include <lights_physical_fragment>", WEAVE + "#include <lights_physical_fragment>");
+      after("#include <lights_fragment_end>", "reflectedLight.directSpecular *= ggTone; reflectedLight.indirectSpecular *= ggTone;");
+    }
   };
-  m.customProgramCacheKey = () => wheel ? "gg-wheel" : "gg-body" + m.type;
+  m.customProgramCacheKey = () => (wheel ? "gg-wheel" : "gg-body" + m.type) + (ao ? "-ao" + ao : "");
   return m;
 }
 
@@ -330,8 +422,9 @@ export function createCarModel(id, { lod = "hi", env } = {}) {
   function make(level) {
     clear();
     const v = parts(id, level), hi = level === "hi", Car3D = window.Car3D, pm = Car3D.material("paint", v.look);
-    const std = wheel => patch(new THREE.MeshStandardMaterial({ vertexColors: true, envMap, side: THREE.DoubleSide, envMapIntensity: 0.95 }), u, wheel);
-    if (v.paint) mesh(body, v.paint, patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, envMap, clearcoat: pm.clearcoat, clearcoatRoughness: pm.clearcoatRoughness, envMapIntensity: pm.envMapIntensity }), u), "paint");
+    const ao = v.packed ? (hi ? 2 : 1) : 0;                                   // rivals skip the weave and the flakes
+    const std = wheel => patch(new THREE.MeshStandardMaterial({ vertexColors: true, envMap, side: THREE.DoubleSide, envMapIntensity: 0.95 }), u, wheel, ao);
+    if (v.paint) mesh(body, v.paint, patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, envMap, clearcoat: pm.clearcoat, clearcoatRoughness: pm.clearcoatRoughness, envMapIntensity: pm.envMapIntensity }), u, false, ao), "paint");
     mesh(body, v.body, std(false), "body");
     mesh(group, v.wheels, std(true), "wheels");
     for (const geo of v.cover) mesh(body, geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(0xdce8f0).convertSRGBToLinear(), envMap, roughness: 0.05, transparent: true, opacity: 0.16, depthWrite: false }), "cover");

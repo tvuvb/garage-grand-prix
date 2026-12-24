@@ -1,5 +1,6 @@
 // All driving checks with pass/fail: node test/sim/run.mjs   (about half a minute)
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { track as T, CARS, DT, straight, braking, cornering, slideTest, onPad, drive, pad } from "./bench.mjs";
 import { lapTimes } from "./circuits.mjs";
 import { solo } from "./solo.mjs";
@@ -181,5 +182,28 @@ for (const [name, assists, dt] of [["steering help off", { steerHelp: false }, D
   const tris = hi => { const B = { p: 0, i: [], get n() { return this.p; }, v() { return this.p++; } }; for (const [a, b] of [[-170, -20], [0, 160]]) buildStand({ a, b, side: -1, base: 16, hi, world: (s, d) => [s, 0, d], chunkAt: () => ({ solid: B }), shirts: ["#b5141b", "#d8d4ca"], seed: a }); return B.i.length / 3; };
   const q1 = tris(true), q0 = tris(false); delete globalThis.window;
   ok("grandstand within its triangles: 40,000 full, 20,000 light", q1 <= 40000 && q0 <= 20000, `${q1} and ${q0}`);
+}
+// ── sculpted car models (tools/blender/one1.py, packed by carpack.py): checked once the file is there ──
+for (const id of ["one1"]) {
+  const file = new URL(`../../js/models/${id}.js`, import.meta.url); if (!existsSync(file)) continue;
+  const { CAR, DATA } = await import(file), buf = gunzipSync(Buffer.from(DATA, "base64")), tris = { hi: 0, lo: 0 }, lo = [0, 0, 0], hi = [0, 0, 0]; let badIndex = 0, badNormal = 0, noMat = 0;
+  for (const q of CAR.parts) {
+    const pos = i => buf.readInt16LE(q.o + i * 2) / 10000, nAt = q.o + (q.v * 6 + 3 & ~3), iAt = nAt + q.v * 4, hub = q.at === "wf" ? CAR.hubs.f : q.at === "wr" ? CAR.hubs.r : [0, 0, 0];
+    if (!CAR.mats[q.n]) noMat++;
+    tris[q.lod] += q.i / 3 * (q.sym || q.at !== "body" ? 2 : 1);
+    for (let k = 0; k < q.i; k++) if ((q.w === 2 ? buf.readUInt16LE(iAt + k * 2) : buf.readUInt32LE(iAt + k * 4)) >= q.v) badIndex++;
+    for (let v = 0; v < q.v; v++) {
+      if (Math.abs(Math.hypot(buf.readInt8(nAt + v * 4), buf.readInt8(nAt + v * 4 + 1), buf.readInt8(nAt + v * 4 + 2)) / 127 - 1) > 0.02) badNormal++;
+      const x = hub[0] + pos(v * 3), y = hub[1] + pos(v * 3 + 1), z = hub[2] + pos(v * 3 + 2);                        // wheels sit on their hubs
+      for (const [k, c] of [x, y, Math.max(0, Math.abs(z) - (q.n === "mirror" ? .12 : 0))].entries())       // the width is measured without the door mirrors
+        { lo[k] = Math.min(lo[k], c); hi[k] = Math.max(hi[k], c); }
+      if (q.sym && z < 0) badIndex++;                                                                                  // a mirrored part stores only its right half
+    }
+  }
+  ok(`${id} model: indices in range, a material for every part`, CAR.parts.length > 0 && !badIndex && !noMat, `${badIndex} bad, ${noMat} without a material`);
+  ok(`${id} model: normals are unit length`, !badNormal, `${badNormal} are not`);
+  ok(`${id} model: inside its length and width, on the road, under 1.30 m`, -lo[0] <= CAR.L / 2 + .02 && hi[0] <= CAR.L / 2 + .02 && hi[2] <= CAR.W / 2 + .02 && lo[1] >= -.001 && hi[1] <= 1.3, `x ${lo[0].toFixed(2)} to ${hi[0].toFixed(2)}, y ${lo[1].toFixed(3)} to ${hi[1].toFixed(2)}, half width ${hi[2].toFixed(2)}`);
+  ok(`${id} model within its triangles: 45,000 full, 10,000 light`, tris.hi > 0 && tris.lo > 0 && tris.hi <= 45000 && tris.lo <= 10000, `${tris.hi} and ${tris.lo}`);
+  ok(`${id} model under 700 KB`, statSync(file).size <= 700 * 1024, `${(statSync(file).size / 1024).toFixed(1)} KB`);
 }
 console.log(bad ? `\n${bad} FAILED` : "\nall passed"); process.exit(bad ? 1 : 0);
