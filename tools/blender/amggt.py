@@ -18,17 +18,17 @@ AF, AR = 0.388, 0.392                                             # wheel arch r
 # ── lower body: a long bonnet with two raised edges, an upright nose and round haunches ──
 XS = [2.33, 2.22, 2.04, 1.82, 1.60, 1.424, 1.20, .92, .50, .08, -.36, -.72, -1.02, -1.276, -1.56, -1.82, -2.06, -2.26]
 A = [0, .26, .48, .66, .80, .91, 1]
-NOSE, TAIL = curve([(0, 0), (.26, .012), (.48, .045), (.66, .11), (.80, .20), (.91, .31), (1, .43)]), curve([(0, 0), (.48, .02), (.66, .05), (.80, .10), (.91, .17), (1, .26)])
+NOSE, TAIL = curve([(0, 0), (.26, .012), (.48, .045), (.66, .11), (.80, .20), (.91, .31), (1, .43)]), curve([(0, 0), (.26, .012), (.48, .045), (.66, .105), (.80, .19), (.91, .285), (1, .39)])
 NW, TW = [1, .85, .6, .32, .12, 0], [0, .1, .3, .65, 1]
-HALF = curve([(1.90, .845), (1.6, .895), (1.424, .905), (1.1, .885), (.7, .86), (.2, .855), (-.3, .87), (-.7, .90), (-1.0, .93), (-1.276, .94), (-1.8, .91), (-2.26, .84)])
-LINES = [(0, curve([(2.33, .700), (2.2, .762), (1.9, .836), (1.5, .890), (1.1, .933), (.7, .965), (0, .97), (-.7, .975), (-1.3, .985), (-1.8, .99), (-2.26, .985)])),
-    (.26, curve([(2.32, .698), (2.2, .762), (1.9, .838), (1.5, .892), (1.1, .934), (.7, .965), (0, .97), (-.7, .975), (-1.3, .985), (-1.8, .99), (-2.26, .985)])),
-    (.48, curve([(2.28, .688), (2.15, .772), (1.9, .872), (1.5, .936), (1.1, .967), (.7, .971), (0, .965), (-.7, .975), (-1.3, .99), (-1.8, .99), (-2.26, .982)])),
-    (.66, curve([(2.22, .645), (2.1, .722), (1.9, .806), (1.6, .872), (1.3, .908), (1.0, .928), (.6, .94), (.1, .943), (-.4, .955), (-.9, .985), (-1.276, 1.0), (-1.8, .99), (-2.26, .972)])),
-    (.80, curve([(2.13, .600), (2.0, .690), (1.8, .808), (1.6, .872), (1.424, .905), (1.1, .915), (.7, .915), (.2, .92), (-.4, .935), (-.9, .965), (-1.276, .982), (-1.8, .97), (-2.25, .95)])),
-    (.91, curve([(2.02, .580), (1.85, .695), (1.6, .815), (1.424, .857), (1.1, .872), (.7, .88), (.2, .888), (-.4, .90), (-.9, .93), (-1.276, .945), (-1.8, .932), (-2.2, .91)])),
-    (1, curve([(1.90, .565), (1.75, .665), (1.6, .742), (1.424, .785), (1.1, .80), (.7, .812), (.2, .822), (-.4, .838), (-.9, .868), (-1.276, .885), (-1.8, .87), (-2.12, .85)]))]
-OUT = curve([(1.90, .90), (1.6, .955), (1.424, .968), (1.1, .945), (.7, .92), (.2, .91), (-.3, .925), (-.7, .95), (-1.0, .98), (-1.276, .992), (-1.8, .962), (-2.2, .885)])
+HALF = curve([(1.90, .845), (1.6, .895), (1.424, .905), (1.1, .885), (.7, .86), (.2, .855), (-.3, .87), (-.7, .90), (-1.0, .93), (-1.276, .94), (-1.8, .895), (-2.26, .80)])
+LINES = [(0, curve([(2.33, .700), (2.2, .762), (1.9, .836), (1.5, .890), (1.1, .933), (.7, .965), (0, .97), (-.7, .975), (-1.3, .985), (-1.8, .985), (-2.08, .968), (-2.26, .925)])),
+    (.26, curve([(2.32, .698), (2.2, .762), (1.9, .838), (1.5, .892), (1.1, .934), (.7, .965), (0, .97), (-.7, .975), (-1.3, .985), (-1.8, .985), (-2.08, .967), (-2.26, .923)])),
+    (.48, curve([(2.28, .688), (2.15, .772), (1.9, .872), (1.5, .936), (1.1, .967), (.7, .971), (0, .965), (-.7, .975), (-1.3, .99), (-1.8, .985), (-2.05, .964), (-2.24, .916)])),
+    (.66, curve([(2.22, .645), (2.1, .722), (1.9, .806), (1.6, .872), (1.3, .908), (1.0, .928), (.6, .94), (.1, .943), (-.4, .955), (-.9, .985), (-1.276, 1.0), (-1.75, .982), (-2.0, .953), (-2.2, .900)])),
+    (.80, curve([(2.13, .600), (2.0, .690), (1.8, .808), (1.6, .872), (1.424, .905), (1.1, .915), (.7, .915), (.2, .92), (-.4, .935), (-.9, .965), (-1.276, .982), (-1.65, .962), (-1.9, .926), (-2.1, .872)])),
+    (.91, curve([(2.02, .580), (1.85, .695), (1.6, .815), (1.424, .857), (1.1, .872), (.7, .88), (.2, .888), (-.4, .90), (-.9, .93), (-1.276, .945), (-1.6, .922), (-1.8, .885), (-2.0, .832)])),
+    (1, curve([(1.90, .565), (1.75, .665), (1.6, .742), (1.424, .785), (1.1, .80), (.7, .812), (.2, .822), (-.4, .838), (-.9, .868), (-1.276, .885), (-1.55, .862), (-1.72, .826), (-1.88, .780)]))]
+OUT = curve([(1.90, .90), (1.6, .955), (1.424, .968), (1.1, .945), (.7, .92), (.2, .91), (-.3, .925), (-.7, .95), (-1.0, .98), (-1.276, .992), (-1.6, .975), (-1.85, .925), (-2.2, .83)])
 LOW = curve([(1.90, .15), (1.3, .15), (.8, .145), (-.9, .145), (-1.35, .20), (-2.2, .30)])
 DOWN = [0, .16, .38, .60, .82, 1]
 WAIST = curve([(-1.0, 0), (-.7, .4), (-.3, 1), (.5, 1), (.85, .5), (1.05, 0)])
@@ -40,10 +40,10 @@ def bskirt(i, j, k):
     if 0 < i < I or j == J:                                       # sides and corners
         zz = z + (OUT(x) - z) * [0, .70, 1, .95, .92, .84][k] - WAIST(x) * [0, 0, 0, .023, .008, 0][k]; xx = x
         if i == 0: xx += [0, .022, .026, .018, .0, -.04][k]
-        if i == I: xx += [0, -.02, -.03, -.01, .05, .12][k]
+        if i == I: xx += [0, -.030, -.040, -.022, .008, .035][k]
         return xx, y + (LOW(x) - y) * d, zz
     if i == 0: lo = curve([(0, .15), (.6, .145), (1, .15)])(a); return x + [0, .020, .024, .014, -.008, -.05][k], y + (lo - y) * d, z * (1 + .015 * [0, 1, 1.4, 1.4, 1.2, 1][k])
-    lo = .30; return x + [0, -.022, -.03, -.01, .05, .12][k], y + (lo - y) * d, z
+    lo = .30; return x + [0, -.034, -.044, -.014, .055, .13][k], y + (lo - y) * d, z
 
 # ── cabin: set far back, one long arc from the windscreen to the tail ──
 CX = [.32, .12, -.12, -.42, -.75, -1.10, -1.42, -1.70, -1.94]
@@ -57,8 +57,8 @@ def ctop(i, j): a = CA[j]; x = CX[i] - (.05 * a ** 2 * (1 - i / 3) if i < 3 else
 def cskirt(i, j, k):
     x, y, z = ctop(i, j); t = [0, .1, .4, .7, 1][k]; a = CA[j]; I = len(CX) - 1
     if i == 0: bx, bz, by = BASEX(a), BASEZ(a), curve([(0, .915), (.6, .91), (1, .875)])(a)
-    elif i == I: bx, bz, by = x - .1, a * .60, .955
-    else: bx = x + (.36 * (1 - i / 4) if i < 4 else 0); bz, by = SIDEB(bx), curve([(.70, .875), (.2, .885), (-.4, .90), (-.9, .93), (-2.2, .95)])(bx)
+    elif i == I: bx, bz, by = x - .1, a * .60, .930
+    else: bx = x + (.36 * (1 - i / 4) if i < 4 else 0); bz, by = SIDEB(bx), curve([(.70, .875), (.2, .885), (-.4, .90), (-.9, .93), (-1.5, .942), (-2.2, .905)])(bx)
     b = .035 * np.sin(np.pi * t) * (1 if i < 5 else .4); n = np.array([bx - x, bz - z]); n = n / max(np.hypot(*n), 1e-6)
     return x + (bx - x) * t + n[0] * b * .8, y + (by - y) * t + b * .5, z + (bz - z) * t + n[1] * b
 
@@ -124,12 +124,13 @@ def extras(clean, roof):
     # sills, floor, dark walls behind the openings
     o = smooth_loop([(1.02, .135, .955), (.5, .125, .945), (0, .125, .945), (-.5, .125, .955), (-.87, .14, .975)], 3, False); m.add(blade(o, o - [0, -.012, .14], .022, "carbon"))
     m.add(prism([(2.14, 0), (2.08, .5), (1.86, .60), (1.02, .60), (1.0, .80), (-.86, .80), (-.88, .58), (-1.72, .58), (-1.72, 0)], lambda u, v, w: (u, .115 + w, v), "dark", .008))
+    BACK = curve([(0, 0), (.2, .006), (.4, .03), (.55, .07), (.70, .135)])      # how far the round tail falls back towards its corners
     # diffuser with fins, four pipes
-    m.add(grid([[(x, y, z) for z in (0, .4, .72)] for x, y in ((-1.70, .14), (-2.0, .20), (-2.16, .30), (-2.12, .40))], "dark"))
+    m.add(grid([[(x + BACK(z), y, z) for z in (0, .2, .4, .55, .70)] for x, y in ((-1.70, .14), (-2.0, .20), (-2.16, .30), (-2.12, .40))], "dark"))
     for z in (.09, .21): m.add(prism([(-1.85, .16), (-2.12, .18), (-2.20, .23), (-2.18, .37), (-2.0, .36)], lambda u, v, w: (u, v, z + w), "carbon", .012))
-    m.add(prism([(-1.80, .16), (-2.10, .17), (-2.19, .22), (-2.17, .40), (-1.95, .40)], lambda u, v, w: (u, v, .72 + w), "carbon", .014))
+    m.add(prism([(-1.80, .16), (-2.10, .17), (-2.19, .22), (-2.17, .40), (-1.95, .40)], lambda u, v, w: (u + BACK(.70), v, .69 + w), "carbon", .014))
     sq = lambda s: [(np.sign(np.cos(t)) * abs(np.cos(t)) ** .6 * s, np.sign(np.sin(t)) * abs(np.sin(t)) ** .6 * s * .72) for t in np.linspace(0, 2 * np.pi, 16, endpoint=False)]
-    for z in (.385, .535): m.add(grid([[(x, .345 + q, z + p) for p, q in sq(s)] for x, s in ((-2.05, .064), (-2.245, .066), (-2.250, .056), (-2.12, .054))], "steel", closed=True)); m.add(grid([[(-2.13, .345 + q, z + p) for p, q in sq(s)] for s in (.054, .001)], "dark", closed=True))
+    for z in (.385, .535): m.add(grid([[(x + BACK(z + p), .345 + q, z + p) for p, q in sq(s)] for x, s in ((-2.05, .064), (-2.245, .066), (-2.250, .056), (-2.12, .054))], "steel", closed=True)); m.add(grid([[(-2.13 + BACK(z), .345 + q, z + p) for p, q in sq(s)] for s in (.054, .001)], "dark", closed=True))
     # wheel wells
     for x, y, R in ((FX, FR, AF + .004), (RX, RR, AR - .004)):
         a = np.linspace(-.15, np.pi + .15, 26); arc = [(x + R * np.cos(t), y + R * np.sin(t)) for t in a]; arc = [(arc[0][0], .11)] + arc + [(arc[-1][0], .11 if x > 0 else .24)]
@@ -139,24 +140,24 @@ def extras(clean, roof):
     pod = [[(.50 + sx, y0 + .10 + .062 * q * np.sin(t), .985 + .105 * q * np.cos(t)) for t in np.linspace(0, 2 * np.pi, 14, endpoint=False)] for sx, q in ((.12, .06), (.10, .50), (.05, .84), (0, 1), (-.05, 1), (-.065, .92))]; m.add(outward(grid(pod, "mirror", closed=True, caps=True)))
     # fixed wing on two low stands
     foil = [(0, .000), (.02, .014), (.10, .020), (.20, .017), (.30, .010), (.30, .004), (.20, -.010), (.10, -.014), (.02, -.010)]
-    m.add(outward(grid([[(x0 - u * ch, y + v + .16 * u, z) for u, v in foil] for x0, y, ch, z in ((-1.985, 1.088, 1, 0), (-1.98, 1.088, 1, .35), (-1.955, 1.083, 1, .60), (-1.915, 1.070, .95, .74), (-1.88, 1.050, .75, .80))], "carbon", closed=True, caps=True)))
+    m.add(outward(grid([[(x0 - u * ch, y + v + .16 * u, z) for u, v in foil] for x0, y, ch, z in ((-1.985, 1.088, 1, 0), (-1.975, 1.088, 1, .30), (-1.94, 1.083, .98, .55), (-1.89, 1.070, .90, .70), (-1.835, 1.048, .72, .785), (-1.79, 1.020, .45, .82))], "carbon", closed=True, caps=True)))
     m.add(prism(smooth_loop([(-1.93, .95), (-2.02, 1.09), (-2.22, 1.115), (-2.14, .95)], 3), lambda u, v, w: (u, v, .42 + w), "carbon", .022))
     # lamps: two small projectors and a thin bright line
     for x, z, r in ((1.822, .748, .025), (1.932, .686, .023), (2.040, .606, .018)): c = np.array([x, top(x, z) - .032, z]); m.add(tube([c + [-.01, 0, 0], c + [.026, .010, .004]], r, "steel", 10)); m.add(tube([c + [.022, .009, .003], c + [.032, .012, .005]], [r * .78, r * .5], "lamp", 8))
     m.add(tube([(x, top(x, z) - .009, z) for x, z in smooth_loop([(2.105, .552), (1.985, .612), (1.825, .712), (1.665, .797)], 4, False)], .0075, "lamp", 6))      # bright brow along the top
     # tail lamps: three red blocks each side, number plate and star
     for a, c in ((.42, .53), (.56, .68), (.71, .83)): m.add(tube([(rx(z, .822 + .02 * (z - .4)) + .002, .822 + .02 * (z - .4), z) for z in (a, (a + c) / 2, c)], .017, "tail2", 7, 1.0))
-    q = [(-.235, .582), (.235, .582), (.235, .682), (-.235, .682)]; m.add(prism([(max(z, 0), y) for z, y in q], lambda u, v, w: (rx(0, .63) + .026 - w, v, u), "dark", .012))
-    xs = rx(0, .915) - .003; t = np.linspace(-np.pi / 2, np.pi / 2, 13); m.add(tube([(xs, .905 + .040 * np.sin(a), .040 * np.cos(a)) for a in t], .0045, "chrome", 5))
-    for a in (np.pi / 2, -np.pi / 6): m.add(tube([(xs, .905, 0), (xs, .905 + .038 * np.sin(a), .038 * np.cos(a))], [.005, .002], "chrome", 5))
+    q = [(-.235, .582), (.235, .582), (.235, .682), (-.235, .682)]; m.add(prism([(max(z, 0), y) for z, y in q], lambda u, v, w: (rx(0, .63) + .012 - w, v, u), "dark", .012))
+    xs = rx(0, .872) - .004; t = np.linspace(-np.pi / 2, np.pi / 2, 13); m.add(tube([(xs, .872 + .036 * np.sin(a), .036 * np.cos(a)) for a in t], .0045, "chrome", 5))
+    for a in (np.pi / 2, -np.pi / 6): m.add(tube([(xs, .872, 0), (xs, .872 + .034 * np.sin(a), .034 * np.cos(a))], [.005, .002], "chrome", 5))
     # wiper
     pts = [ray((3, y, z), (-1, 0, 0)) for y, z in ((.972, .06), (.968, .24), (.975, .42))]; fine.add(tube([p + [.010, .010, 0] for p in pts], .006, "black", 5))
     # AMG on the plate, read from behind
     cu = bpy.data.curves.new("t", "FONT"); cu.body = "AMG"; cu.size = .105; cu.offset = .002; cu.shear = .25; cu.resolution_u = 2; me = bpy.data.objects.new("t", cu).to_mesh(); me.calc_loop_triangles()
-    P = np.array([v.co[:2] for v in me.vertices]); T = np.array([t.vertices[:] for t in me.loop_triangles]); c = (P.max(0) + P.min(0)) / 2; q = Mesh(np.c_[0 * P[:, 0] + rx(0, .63) + .012, P[:, 1] - c[1] + .632, P[:, 0] - c[0]], None, T, "white"); one.add(q if q.N[:, 0].sum() < 0 else Mesh(q.P, -q.N, q.T[:, ::-1], q.S))
-    for word, z0 in (("AMG", -.50), ("GT 63", .50)):
-        cu = bpy.data.curves.new("t", "FONT"); cu.body = word; cu.size = .064; cu.offset = .0005; cu.shear = .2; cu.resolution_u = 2; me = bpy.data.objects.new("t", cu).to_mesh(); me.calc_loop_triangles()
-        P = np.array([v.co[:2] for v in me.vertices]) * [1.25, 1]; T = np.array([t.vertices[:] for t in me.loop_triangles]); P -= (P.max(0) + P.min(0)) / 2; q = Mesh([(rx(abs(z0 + u), .912 + v) - .004, .912 + v, z0 + u) for u, v in P], None, T, "black"); one.add(q if q.N[:, 0].sum() < 0 else Mesh(q.P, -q.N, q.T[:, ::-1], q.S))
+    P = np.array([v.co[:2] for v in me.vertices]); T = np.array([t.vertices[:] for t in me.loop_triangles]); c = (P.max(0) + P.min(0)) / 2; q = Mesh(np.c_[0 * P[:, 0] + rx(0, .63) - .002, P[:, 1] - c[1] + .632, P[:, 0] - c[0]], None, T, "white"); one.add(q if q.N[:, 0].sum() < 0 else Mesh(q.P, -q.N, q.T[:, ::-1], q.S))
+    for word, z0 in (("AMG", -.36), ("GT 63", .36)):
+        cu = bpy.data.curves.new("t", "FONT"); cu.body = word; cu.size = .052; cu.offset = .0005; cu.shear = .2; cu.resolution_u = 2; me = bpy.data.objects.new("t", cu).to_mesh(); me.calc_loop_triangles()
+        P = np.array([v.co[:2] for v in me.vertices]) * [1.25, 1]; T = np.array([t.vertices[:] for t in me.loop_triangles]); P -= (P.max(0) + P.min(0)) / 2; q = Mesh([(rx(abs(z0 + u), .893 + v) - .004, .893 + v, z0 + u) for u, v in P], None, T, "black"); one.add(q if q.N[:, 0].sum() < 0 else Mesh(q.P, -q.N, q.T[:, ::-1], q.S))
     m.P[:, 2] = np.maximum(m.P[:, 2], 0); return m, fine, one
 
 def wheel(R, w, hi):                                               # about the hub, outer face towards +z
