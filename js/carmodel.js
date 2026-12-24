@@ -19,6 +19,7 @@ let outdoorEnv = null;
 /* ── sculpted models ── */
 const MODELS = { one1: "./models/one1.js", murcielago: "./models/murcielago.js", p1gtr: "./models/p1gtr.js", amggt: "./models/amggt.js", gt3rs: "./models/gt3rs.js" }, packed = {};
 const DETAILED = PC ? { p1gtr: "./models/pc/p1gtr.js" } : {};     // a computer loads these instead
+const TRIM = PC ? { p1gtr: { near: [0.045, 0.2], far: [0.014, 0.13] } } : {};     // and their cockpits, to meet the measured body: each door top [this much lower, reaching this much further forward] so no road shows at the corners
 // if it can't be had, the car built from the garage engine stands in
 async function loadPacked(id) {
   if (typeof DecompressionStream !== "function") return;
@@ -288,7 +289,7 @@ Soup.prototype.geometry = function () {
 function createCabin(id, tilt, pivot, envMap, shape) {
   const o = CABINS[id], eye = carById(id).phys.eye, lin = h => { const c = new THREE.Color(h).convertSRGBToLinear(); return [c.r, c.g, c.b]; }, grey = v => [v, v, v * 1.06], bell = t => Math.exp(-t * t);
   // the higher the front wings stand over the bonnet, the lower the car has to sit to keep the road in view
-  const drop = o.drop, low = Math.max(drop, shape.wingY - shape.cutY + (o.gap || 0.25)), reach = o.reach, foot = shape.foot, [ex, ey, ez] = eye;
+  const drop = o.drop, low = Math.max(drop, shape.wingY - shape.cutY + (o.gap || 0.25)), reach = o.reach, foot = shape.foot, [ex, ey, ez] = eye, trim = TRIM[id] || { near: [0, 0], far: [0, 0] };
   const root = new THREE.Group(), cluster = new THREE.Group(), fixed = new THREE.Group(); root.name = "cockpit"; root.add(cluster); tilt.add(root, fixed);
   const own = [], mesh = (parent, geo, mat, name) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.frustumCulled = false; parent.add(m); own.push(m); return m; };
   const tex = cabinTexture(o.weave), std = rough => new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: rough, metalness: 0, envMap, envMapIntensity: 0.35, side: THREE.DoubleSide });
@@ -306,7 +307,7 @@ function createCabin(id, tilt, pivot, envMap, shape) {
   // thin accent line just under the crest
   const lip = lin(o.lip); s.grid(56, 1, (u, v) => { const p = top(u, 0.578 + v * 0.018), k = 0.0025; return [p[0] - k, p[1] + k, p[2]]; }, () => lip.map(q => q * 0.75));
   // door tops, running back past the driver
-  for (const e of [1, -1]) s.grid(10, 6, (u, v) => { const a = -Math.PI / 2 + v * Math.PI, x = ex + reach + 0.05 - u * 1.3; return [x, ey - drop - 0.045 + 0.06 * Math.cos(a) - (v > 0.85 || v < 0.15 ? 0.3 : 0) - 0.01 * u - 0.05 * Math.max(0, 1 - u * 8), e * (foot + 0.07 + 0.12 * Math.sin(a))]; }, (u, v) => grey(o.dash * (0.7 + v)));
+  for (const e of [1, -1]) s.grid(10, 6, (u, v) => { const a = -Math.PI / 2 + v * Math.PI, [down, on] = e * ez > 0 ? trim.near : trim.far, x = ex + reach + 0.05 + on - u * (1.3 + on); return [x, ey - drop - 0.045 - down + 0.06 * Math.cos(a) - (v > 0.85 || v < 0.15 ? 0.3 : 0) - 0.01 * u - 0.05 * Math.max(0, 1 - u * 8), e * (foot + 0.07 + 0.12 * Math.sin(a))]; }, (u, v) => grey(o.dash * (0.7 + v)));
   // the screen stands in a small black housing
   const gx = ex + reach - 0.292, gy = ey - drop - 0.050 + o.hood * 0.6;
   mesh(root, s.geometry(), std(o.weave ? 0.42 : 0.86), "dash");
