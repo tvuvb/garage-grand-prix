@@ -9,39 +9,44 @@ addEventListener("load", () => {
     return;
   }
 
-  const url = new URL("sw.js", document.baseURI).href;
-  function ready() {
-    // An unrelated worker on the same GitHub Pages origin cannot serve this game.
-    if (sw.controller?.scriptURL !== url) return false;
-    panel.classList.add("ready");
-    status.textContent = "Ready offline";
-    retry.hidden = true;
-    return true;
+  function say(text, { ready = false, again = false } = {}) {
+    status.textContent = text;
+    panel.classList.toggle("ready", ready);
+    retry.hidden = !again;
   }
-  function failed() {
-    if (ready()) return;
-    status.textContent = "Offline copy not saved";
-    retry.hidden = false;
-  }
+  // Resolves once the worker is running, rejects if its download failed.
+  const running = worker => new Promise((done, fail) => {
+    const check = () => {
+      if (worker.state === "activated") done();
+      else if (worker.state === "redundant") fail(new Error("The download failed"));
+    };
+    worker.addEventListener("statechange", check);
+    check();
+  });
+  // The worker checks that every file is really saved, and downloads any that are missing.
+  const saved = worker => new Promise(done => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = e => done(e.data);
+    worker.postMessage("saved?", [port2]);
+  });
+
   async function install() {
-    retry.hidden = true;
-    if (!ready()) status.textContent = "Saving for offline play…";
+    say("Saving for offline play…");
     try {
-      const registration = await sw.register(url);
-      if (ready()) return;
-      const worker = registration.installing || registration.waiting || registration.active;
-      if (!worker) return failed();
-      const check = () => {
-        if (worker.state === "redundant") failed();
-        else ready();
-      };
-      worker.addEventListener("statechange", check);
-      check();
-    } catch {
-      failed();
+      const registration = await sw.register("sw.js").catch(async e => {
+        const old = await sw.getRegistration();                          // no network, but saved on an earlier visit
+        if (!old) throw e;
+        return old;
+      });
+      const worker = registration.active || registration.waiting || registration.installing;
+      await running(worker);
+      if (!await saved(worker)) throw new Error("Files are missing");
+      say("Ready offline", { ready: true });
+    } catch (e) {
+      console.warn("Offline copy not saved:", e);
+      say("Offline copy not saved", { again: true });
     }
   }
-  sw.addEventListener("controllerchange", ready);
   retry.addEventListener("click", install);
   install();
 });

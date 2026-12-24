@@ -2,14 +2,30 @@
 // and a new version waits until every window of the old one has closed, so two versions are never mixed.
 const VERSION = "__VERSION__", FILES = __FILES__, CACHE = "ggp-" + VERSION;
 
+async function store(cache, file) {
+  const res = await fetch(file, { cache: "reload" });
+  if (!res.ok) throw new Error(`${file}: ${res.status}`);
+  await cache.put(file, res.redirected ? new Response(await res.blob(), { headers: res.headers }) : res);
+}
+
 self.addEventListener("install", e => e.waitUntil((async () => {
   const cache = await caches.open(CACHE);
-  await Promise.all(FILES.map(async file => {
-    const res = await fetch(file, { cache: "reload" });
-    if (!res.ok) throw new Error(`${file}: ${res.status}`);              // all or nothing
-    await cache.put(file, res.redirected ? new Response(await res.blob(), { headers: res.headers }) : res);
-  }));
+  await Promise.all(FILES.map(file => store(cache, file)));              // all or nothing
 })()));
+
+// The page asks "saved?". Look at the files themselves, because a phone can clear them and keep this worker, and put back any that are gone.
+async function complete() {
+  const cache = await caches.open(CACHE), found = await Promise.all(FILES.map(file => cache.match(file)));
+  const missing = FILES.filter((file, i) => !found[i]);
+  if (!missing.length) return true;
+  const live = await fetch("sw.js", { cache: "no-store" });
+  if (!live.ok || !(await live.text()).includes(VERSION)) return false;  // the site has moved on: never mix two versions
+  await Promise.all(missing.map(file => store(cache, file)));
+  return true;
+}
+self.addEventListener("message", e => {
+  if (e.data === "saved?") e.waitUntil(complete().catch(() => false).then(ok => e.ports[0].postMessage(ok)));
+});
 
 self.addEventListener("activate", e => e.waitUntil((async () => {
   for (const key of await caches.keys()) if (key.startsWith("ggp-") && key !== CACHE) await caches.delete(key);

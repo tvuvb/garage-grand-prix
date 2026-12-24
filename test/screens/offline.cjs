@@ -15,8 +15,9 @@ const ROOT = path.resolve(__dirname, "../.."), REAL = process.argv.includes("--r
   console.log(build());
   assert(!fs.existsSync(path.join(dist, "online/sw.js")) && !fs.existsSync(path.join(dist, "online/manifest.webmanifest")));
   // Hold a file only the worker needs, then fail it once. The garage must still be usable.
-  let pending;
+  let pending, broken = false;
   const server = await serve(path.join(dist, "offline"), (req, res) => {
+    if (broken && req.url === "/data/LGPL-3.0.txt") { res.writeHead(503).end(); return true; }
     if (pending || req.url !== "/data/LGPL-3.0.txt") return false;
     pending = res;
     return true;
@@ -40,12 +41,22 @@ const ROOT = path.resolve(__dirname, "../.."), REAL = process.argv.includes("--r
   assert.strictEqual(await status.innerText(), "Offline copy not saved");
   assert(!await page.evaluate(() => !!navigator.serviceWorker.controller));
   await retry.tap();
-  const ready = () => page.waitForFunction(() => navigator.serviceWorker.controller &&
-    document.querySelector(".stage .offline span")?.textContent === "Ready offline");
+  const says = text => page.waitForFunction(text => document.querySelector(".stage .offline span")?.textContent === text, text);
+  const ready = () => says("Ready offline"), menu = () => REAL || page.evaluate(() => T.menu());
+  const wipe = () => page.evaluate(async () => { for (const key of await caches.keys()) await caches.delete(key); });
   await ready();
   assert(await retry.isHidden());
   console.log("ok  first install stays pending, reports failure and retries from the garage");
   const first = await version(); assert.strictEqual(first.length, 1); console.log("ok  installed " + first);
+  const count = () => page.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).length), all = await count();
+  await (await ctx.newCDPSession(page)).send("Page.reload", { ignoreCache: true }); await page.waitForTimeout(500); await started(); await ready();
+  console.log("ok  a forced refresh still ends on Ready offline");
+  // The phone cleared the files but kept the worker: never claim to be ready, and put them back.
+  broken = true; await wipe(); await page.reload(); await started(); await menu(); await says("Offline copy not saved");
+  assert(!await page.locator(".stage .offline.ready").count());
+  broken = false; await retry.tap(); await ready(); assert.strictEqual(await count(), all);
+  await wipe(); await page.reload(); await started(); await ready(); assert.strictEqual(await count(), all);
+  console.log(`ok  cleared files are noticed and saved again (${all})`);
   await ctx.setOffline(true); server.close(); await page.reload(); await started(); await ready(); console.log("ok  starts with no network");
   await page.screenshot({ path: path.join(__dirname, "shots", REAL ? "16-offline-real.png" : "15-offline-stub.png") });
   assert(!errors.length, errors.join());
@@ -65,6 +76,14 @@ const ROOT = path.resolve(__dirname, "../.."), REAL = process.argv.includes("--r
     page = await ctx.newPage(); await page.goto(server.url); await started();
     await page.waitForFunction(async () => (await caches.keys()).length === 1);
     assert.strictEqual(await seen(), "1"); const now = await version(); assert(now[0] !== first[0]); console.log("ok  next launch uses the new version and drops the old cache " + now);
+    // Files cleared just as another version comes out: the old worker must not save the new files as its own.
+    await ready(); fs.appendFileSync(path.join(src, "css/style.css"), "\n:root { --updated: 2; }\n"); build();
+    await wipe(); await page.reload(); await started(); await says("Offline copy not saved");
+    await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
+    await page.close(); await new Promise(r => setTimeout(r, 1500));
+    page = await ctx.newPage(); page.on("pageerror", e => errors.push(e.message)); await page.goto(server.url); await started(); await ready();
+    assert.strictEqual(await seen(), "2"); assert.strictEqual(await count(), all); assert(!errors.length, errors.join());
+    console.log("ok  two versions are never mixed");
     again.close();
   }
   await browser.close(); fs.rmSync(tmp, { recursive: true, force: true });

@@ -1,13 +1,35 @@
-# Builds the Home Screen version and puts it on GitHub Pages.
+# Tests every change, then builds the Home Screen version and puts it on GitHub Pages. If a test fails, the live game stays as it was.
 name: Update the game
 on:
   push: { branches: [main] }
+  pull_request:
   workflow_dispatch:
-permissions: { contents: read, pages: write, id-token: write }
-concurrency: { group: pages, cancel-in-progress: false }
+permissions: { contents: read }
+concurrency: { group: "pages-${{ github.ref }}", cancel-in-progress: false }
 jobs:
-  deploy:
+  driving:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm test
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [controls.cjs, trial.cjs, offline.cjs, offline.cjs --real]
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: node test/screens/${{ matrix.check }}
+  deploy:
+    needs: [driving, screens]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pages: write, id-token: write }
     environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v7
