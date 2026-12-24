@@ -20,12 +20,13 @@ async function open(browser, url, options) {
   const server = await serve(ROOT), browser = await chromium.launch();
   try {
     const phone = await open(browser, server.url, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
-    ok(!phone.files.some(f => /\/js\/pc\/(render|look|hud)|pc\.css/.test(f)), "a phone loads none of the PC files");
+    ok(!phone.files.some(f => /\/js\/pc\/(render|look|hud)|\/models\/pc\/|pc\.css/.test(f)), "a phone loads none of the PC files");
     ok(await phone.page.evaluate(() => !__game.picture && __game.settings.quality === 1 && !document.body.classList.contains("pc")), "a phone keeps its own graphics and controls");
     await phone.ctx.close();
 
-    const { ctx, page, errors } = await open(browser, server.url, { viewport: { width: 640, height: 360 } });
+    const { ctx, page, errors, files } = await open(browser, server.url, { viewport: { width: 640, height: 360 } });
     ok(await page.evaluate(() => !!__game.picture && __game.settings.quality === 2), "a computer starts on Ultra");
+    ok(files.some(f => f.endsWith("/models/pc/p1gtr.js")) && !files.some(f => f.endsWith("/models/p1gtr.js")), "a computer loads the detailed P1 GTR instead of the phone's");
     ok(await page.locator('[data-seg="set:quality"] button').count() === 3 && !await page.locator('[data-switch="driftButton"]').count(), "Settings offers Ultra and leaves out the thumb controls");
     await page.click('[data-act="go"]'); await page.waitForFunction(() => __game.race?.phase === "racing", null, { timeout: 90000 });
     const car = () => page.evaluate(() => { const c = __game.race.player; return { time: __game.race.time, speed: c.speed, throttle: c.throttle, brake: c.brake, steer: c.steer }; });

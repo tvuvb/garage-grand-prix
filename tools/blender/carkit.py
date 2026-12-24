@@ -308,13 +308,16 @@ def view(parts, path):                                             # plain JSON 
     import json; json.dump(out, open(path, "w"))
 
 # ── from the recipe's shapes to the game's file ──
-def build(name, title, head, bodywork, canopy, extras, wheel, front, rear, hi, lo, crease=1):
+def build(name, title, head, bodywork, canopy, extras, wheel, front, rear, hi, lo, crease=1, move=0):
     """front, rear: hub x, hub y, hub z, tyre width. hi: triangles for the right half of the body and the canopy. lo: the same and the parts.
-    crease: above 1 darkens the shade on the paint, so that white cars show their folds.
+    move: slides the finished car along x. crease: above 1 darkens the shade on the paint, so that white cars show their folds.
     bodywork() -> body, lamp covers, smooth skin; canopy() -> canopy, smooth skin; extras(skins) -> parts, parts for the player's car only, unmirrored parts"""
     import multiprocessing, sys, carpack
     from pathlib import Path
     b, cover, clean = bodywork(); c, roof = canopy(); ex, fine, one = extras(clean, roof); print("raw", len(b.T), len(c.T), len(ex.T), len(one.T))
+    if move:                                                       # slide the finished car along x, wheels too
+        for q in (b, cover, c, ex, fine, one): q.P = q.P + [move, 0, 0]
+        front, rear = (front[0] + move, *front[1:]), (rear[0] + move, *rear[1:])
     hubs = dict(f=list(front[:3]), r=list(rear[:3])); global _make
     def _make(lod):
         full = lod == "hi"; B, C, X = (simplify(b, hi[0], line=6), simplify(c, hi[1]), Mesh().add(ex).add(fine)) if full else (simplify(b, lo[0], .06, 1.2, .3), simplify(c, lo[1], .06, 1.2, .3), simplify(ex, lo[2], .08, 1.9, -.2)); out = []

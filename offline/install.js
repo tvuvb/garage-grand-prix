@@ -33,7 +33,8 @@ addEventListener("load", () => {
   async function install() {
     say("Saving for offline play…");
     try {
-      const registration = await sw.register("sw.js").catch(async e => {
+      const { PC } = await import("./js/pc/detect.js");
+      const registration = await sw.register(PC ? "sw.js?pc=1" : "sw.js").catch(async e => {
         const old = await sw.getRegistration();                          // no network, but saved on an earlier visit
         if (!old) throw e;
         return old;

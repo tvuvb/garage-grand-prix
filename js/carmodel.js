@@ -2,6 +2,7 @@
 // hi: paint, everything else, wheels, shadow (+ livery / headlamp covers) · lo: body, wheels, shadow.
 // The four wheels live in one mesh; a vertex shader spins and steers each about its own hub, so calipers stay put.
 // A car with a sculpted model in models/ (packed by tools/blender/carpack.py) uses that instead, at both levels of detail.
+import { PC } from "./pc/detect.js";
 import { carById } from "./cars.js";
 const THREE = window.THREE;
 
@@ -17,11 +18,12 @@ let outdoorEnv = null;
 
 /* ── sculpted models ── */
 const MODELS = { one1: "./models/one1.js", murcielago: "./models/murcielago.js", p1gtr: "./models/p1gtr.js", amggt: "./models/amggt.js", gt3rs: "./models/gt3rs.js" }, packed = {};
+const DETAILED = PC ? { p1gtr: "./models/pc/p1gtr.js" } : {};     // a computer loads these instead
 // if it can't be had, the car built from the garage engine stands in
 async function loadPacked(id) {
   if (typeof DecompressionStream !== "function") return;
   try {
-    const { CAR, DATA } = await import(MODELS[id]);
+    const { CAR, DATA } = await import(DETAILED[id] || MODELS[id]);
     const s = atob(DATA), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
     const buf = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), pad = n => n + (-n & 3);
     const list = CAR.parts.map(q => {

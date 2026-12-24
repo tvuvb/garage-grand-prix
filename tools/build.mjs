@@ -42,8 +42,9 @@ const template = readFileSync(join(PWA, "sw.js"), "utf8");
 const list = files(offline).map(p => relative(offline, p).split(sep).join("/"));
 const hash = createHash("sha256").update(template);
 for (const f of list) hash.update(f).update("\0").update(readFileSync(join(offline, f)));
+const forPC = f => /^(js\/pc\/(?!detect)|js\/models\/pc\/|css\/pc\.css)/.test(f);               // a phone never downloads these
 const version = hash.digest("hex").slice(0, 12);
-writeFileSync(join(offline, "sw.js"), template.replace('"__VERSION__"', JSON.stringify(version)).replace("__FILES__", () => JSON.stringify(list)));
+writeFileSync(join(offline, "sw.js"), template.replace('"__VERSION__"', JSON.stringify(version)).replace("__FILES__", () => JSON.stringify(list.filter(f => !forPC(f)))).replace("__PCFILES__", () => JSON.stringify(list.filter(forPC))));
 
 const size = dir => (files(dir).reduce((n, p) => n + statSync(p).size, 0) / 1048576).toFixed(2);
 console.log(`online  ${files(online).length} files, ${size(online)} MB\noffline ${files(offline).length} files, ${size(offline)} MB, version ${version}`);
