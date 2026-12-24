@@ -19,7 +19,8 @@ Plain JavaScript modules, no packages to install.
 - `node tools/build.mjs` makes `dist/online` and `dist/offline` (the Home Screen version).
 - `node test/sim/run.mjs` checks the driving. The tests in `test/screens` and `test/world` also need Playwright.
 - `docs/CONTRACT.md` explains how the pieces connect.
-- Every push to `main` runs the driving, controls, time trial and offline tests. Only if they all pass does it update the link above.
+- `AGENTS.md` has the rules for coding assistants.
+- Every push to `main` runs the driving, controls, time trial, test drive and offline tests. Only if they all pass does it update the link above.
 
 ## Credits
 
