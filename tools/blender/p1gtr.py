@@ -37,10 +37,10 @@ def bskirt(i, j, k):
     x, y, z = btop(i, j); d = DOWN[k]; I, J = len(XS) - 1, len(A) - 1; a = A[j]
     if 0 < i < I or j == J:                                       # sides and corners
         zz = z + (OUT(x) - z) * [0, .74, 1, .98, .94, .88][k]; xx = x
-        if i == 0: xx += [0, .03, .04, .03, .0, -.04][k]
+        if i == 0: xx += [0, .022, .018, .0, -.02, -.05][k]
         if i == I: xx += [0, .0, .01, .03, .07, .11][k]
         return xx, y + (LOW(x) - y) * d, zz
-    if i == 0: lo = curve([(0, .15), (.5, .14), (1, .12)])(a); return x + [0, .025, .035, .02, -.01, -.05][k], y + (lo - y) * d, z * (1 + .015 * [0, 1, 1.4, 1.4, 1.2, 1][k])
+    if i == 0: lo = curve([(0, .15), (.5, .14), (1, .12)])(a); return x + [0, .014, -.004, -.035, -.065, -.09][k], y + (lo - y) * d, z * (1 + .015 * [0, 1, 1.4, 1.4, 1.2, 1][k])
     lo = .40; return x + [0, -.01, .0, .02, .05, .09][k], y + (lo - y) * d, z
 
 # ── canopy: a glass drop that narrows into a spine between the rear wings ──
@@ -62,11 +62,11 @@ def cskirt(i, j, k):
 
 # ── outlines: side view (x, y), from above (x, z), from the front or back (z, y); a point given twice is a sharp corner ──
 sharp = lambda *p: [q for q in p for _ in (0, 1)]
-LAMP = smooth_loop([(1.955, .43), (1.955, .43), (1.83, .575), (1.70, .71), (1.62, .775), (1.60, .815), (1.64, .842), (1.73, .845), (1.80, .828), (1.835, .78), (1.835, .71), (1.875, .59)], 5)
+LAMP = smooth_loop([(1.955, .43), (1.955, .43), (1.83, .575), (1.70, .71), (1.62, .775), (1.60, .815), (1.64, .842), (1.73, .845), (1.785, .828), (1.812, .77), (1.832, .68), (1.90, .56)], 5)
 HOOK = smooth_loop([(.835, .56), (.795, .50), (.745, .43), (.695, .345), (.64, .265), (.59, .20), (.59, .14), (.76, .14), (.755, .22), (.78, .32), (.815, .42), (.845, .50)], 5)      # black channel from the lamp down to the splitter
-MOUTH = smooth_loop([(0, .285), (.30, .28), (.47, .262), (.545, .21), (.53, .14), (0, .125), (-.53, .14), (-.545, .21), (-.47, .262), (-.30, .28)], 5)
+MOUTH = smooth_loop([(0, .325), (.28, .328), (.45, .345), (.545, .335), (.565, .27), (.53, .14), (0, .125), (-.53, .14), (-.565, .27), (-.545, .335), (-.45, .345), (-.28, .328)], 5)
 VENT = smooth_loop([(1.83, .19), (1.79, .30), (1.64, .365), (1.45, .42), (1.27, .49), (1.27, .49), (1.40, .31), (1.47, .16), (1.53, .075), (1.68, .065), (1.80, .10)], 5)
-DEEP = curve([(-.65, .11), (-.35, .095), (0, .06), (.5, .022), (1.1, .006)])
+DEEP = curve([(-.65, .175), (-.35, .155), (0, .115), (.5, .055), (.8, .025), (1.1, .008)])
 SCOOP = smooth_loop([(1.10, .595), (.80, .612), (.35, .655), (-.10, .700), (-.45, .732), (-.63, .745), (-.63, .745), (-.50, .625), (-.34, .505), (-.15, .400), (.08, .322), (.40, .275), (.80, .270), (1.10, .30)], 5)
 SKIRT = curve([(1.1, .165), (.5, .155), (0, .16), (-.22, .18), (-.42, .25), (-.62, .39), (-.80, .53), (-.98, .60), (-1.2, .66)])
 CORNER = smooth_loop([(-1.62, .655), (-1.74, .755), (-1.95, .815), (-2.40, .835), (-2.40, .50), (-2.10, .545), (-1.90, .60)], 5)
@@ -81,16 +81,18 @@ def bodywork():
     for x, y, R in ((FX, FR, AF), (RX, RR, AR)):                    # wheel arches with a lip turned inwards
         h = b.cut(arch(x, y, R), size=.05); E = b.rim(h); rest = b.T[~h]; have = {(int(t[(i + 1) % 3]), int(t[i])) for t in rest for i in range(3)}; b.drop(h); E = np.array([e for e in E if e in have])
         a, c = b.P[E[:, 0]], b.P[E[:, 1]]; k = len(a); q = np.arange(k); inn = np.array([0, 0, -.04]); b.add(Mesh(np.vstack([a, c, a + inn, c + inn]), None, np.vstack([np.c_[q, q + k, q + 2 * k], np.c_[q + k, q + 3 * k, q + 2 * k]]), "black"))
-    h = b.cut(above(LAMP), "lampbox", size=.03); cover = b.take(h); cover.S[:] = "cover"; b.pocket(h, move(-.004, -.024, -.004), "black", "black")
-    b.cut(front(HOOK, 1.5), "black", size=.035); h = b.cut(front(MOUTH, 1.55), "x", size=.035); b.pocket(h, move(-.12, .005, 0), "black", "mesh")
+    b.cut(front(HOOK, 1.5), "hook", ["paint", "carbon"], size=.035)       # sunk at the end, so that the cuts in between stay clean
+    h = b.cut(above(LAMP), "lampbox", size=.03); cover = b.take(h); cover.S[:] = "cover"; b.pocket(h, move(-.012, -.034, -.006), "black", "dark")
+    h = b.cut(front(MOUTH, 1.55), "x", size=.035); b.pocket(h, move(-.12, .005, 0), "black", "mesh")
     h = b.cut(above(VENT, .4), "x", size=.035); b.pocket(h, lambda P, N: np.c_[0 * P[:, 0], -.085 * np.clip((P[:, 0] - 1.27) / .45, 0, 1) ** .8 - .002, 0 * P[:, 0]], "black", "black")
-    h = b.cut(side(SCOOP), "x", size=.035); b.pocket(h, lambda P, N: np.c_[0 * P[:, 0], 0 * P[:, 0], -DEEP(P[:, 0])], "carbon", "carbon")
+    h = b.cut(side(SCOOP), "x", size=.035); b.pocket(h, lambda P, N: np.c_[0 * P[:, 0], 0 * P[:, 0], -DEEP(P[:, 0])], "inner", "carbon", soft=True); b.S[(b.S == "inner") & (b.mid()[:, 0] > .94)] = "black"
     h = b.cut(side(CORNER), "x", size=.035); b.pocket(h, lambda P, N: -.022 * N, "black", "black")
     h = b.cut(back(HOLE), "x", size=.035); b.pocket(h, move(.10, 0, 0), "black", "mesh")
     skin = ["paint", "carbon"]                               # shut lines
     band(b, lambda P: P[:, 0] - DOORX(P[:, 1]), .003, "dark", lambda P: (P[:, 2] > .6) & (P[:, 1] > .20) & (abs(P[:, 0] - .85) < .15), .06, skin)
     band(b, lambda P: P[:, 0] - DOORXR(P[:, 1]), .003, "dark", lambda P: (P[:, 2] > .5) & (P[:, 1] > .74) & (abs(P[:, 0] + .48) < .15), .06, skin)
     band(b, lambda P: P[:, 0] - curve([(0, 2.03), (.4, 1.97), (.62, 1.80), (.95, 1.55)])(P[:, 2]), .003, "dark", lambda P: (P[:, 0] > 1.5) & (P[:, 1] > .42), .06, skin)
+    b.pocket(b.S == "hook", lambda P, N: np.array([-.05, 0, -.012]) * np.clip((.60 - P[:, 1]) / .12, .05, 1)[:, None], "black", "black")
     return b.clean(), cover, clean
 
 def canopy():
@@ -138,9 +140,12 @@ def extras(clean, roof):
     m.add(grid([[(.15, p[1] - .010, p[2] * .86) for p in rows[0]], [(.15, 1.09, p[2] * .86) for p in rows[0]]], "dark"))
     # engine cover slots
     for x in np.linspace(-1.02, -1.72, 7): m.add(up(grid([[(x + dx, top(x + dx, z) + dy, z) for z in (.075, .15, .22)] for dx, dy in ((.026, .002), (-.026, .010))], "dark")))
+    # fasteners on the nose
+    for x, z in ((2.02, .36), (1.90, .56)): p = np.array([x, top(x, z), z]); fine.add(tube([p - [0, .004, 0], p + [0, .003, 0]], .011, "dark", 8))
     # lamps: a bright curved line with a projector in its middle
     lp = np.array(LAMP); mid = lp.mean(0); row = [mid + (p - mid) * .86 for p in lp[26:48]]; m.add(tube([(p[0], top(*p) - .012, p[1]) for p in row], .010, "lamp", 6))
     c = np.array([1.71, top(1.71, .785) - .032, .785]); m.add(tube([c + [-.01, 0, 0], c + [.035, .012, .006]], .034, "steel", 12)); m.add(tube([c + [.030, .010, .005], c + [.041, .014, .007]], [.026, .016], "lamp", 10))
+    for x, z, r in ((1.768, .700, .020),): c = np.array([x, top(x, z) - .036, z]); m.add(tube([c + [-.01, 0, 0], c + [.028, .010, .004]], r, "steel", 10)); fine.add(tube([c + [.024, .009, .004], c + [.032, .012, .005]], [r * .74, r * .5], "lamp", 8))      # a smaller one beside it
     # tail: thin red line round the opening, twin pipes, rain light
     h = np.array(HOLE); arcp = [p for p in h[5:29]]; rx = lambda y, z: ray((-4, y, max(z, .002)), (1, 0, 0))[0]
     m.add(tube([(rx(p[1] - .012 * np.sign(p[1] - .66), p[0] * .985) + .006, .655 + (p[1] - .655) * .95, p[0] * .972) for p in arcp], .013, "tail2", 6))
@@ -183,11 +188,11 @@ def wheel(R, w, hi):                                               # about the h
         m.add(flat(outward(grid([[(r * np.cos(t), r * np.sin(t), q) for r, q in ((.115, z - .155), (.115, z - .082), (.150, z - .072), (.208, z - .082), (.208, z - .155))] for t in a], "caliper", closed=True, caps=True))))
     return m
 
-MATS = {"paint": dict(c="#EDEFF1", r=.28, m=.0, paint=1), "carbon": dict(c="#131417", r=.40, m=.05, carbon=1), "black": dict(c="#0b0c0e", r=.38, m=.05), "dark": dict(c="#050506", r=.9, m=0), "mesh": dict(c="#0c0d0f", r=.6, m=.2),
+MATS = {"paint": dict(c="#C6CBD1", r=.24, m=.0, paint=1), "inner": dict(c="#C6CBD1", r=.24, m=.0, paint=1), "carbon": dict(c="#131417", r=.40, m=.05, carbon=1), "black": dict(c="#0b0c0e", r=.38, m=.05), "dark": dict(c="#050506", r=.9, m=0), "mesh": dict(c="#0c0d0f", r=.6, m=.2),
     "glass": dict(c="#0A1420", r=.07, m=.12), "orange": dict(c="#F2690D", r=.4, m=0), "tyre": dict(c="#17181A", r=.85, m=0), "rim": dict(c="#3f4349", r=.30, m=.55), "white": dict(c="#eeeeec", r=.5, m=0), "nut": dict(c="#8d9298", r=.35, m=.6), "steel": dict(c="#B9BEC4", r=.24, m=1), "disc": dict(c="#6a6e73", r=.35, m=.85),
     "caliper": dict(c="#34373c", r=.4, m=.3), "lamp": dict(c="#ffffff", r=.1, m=0), "tail": dict(c="#8e0a10", r=.25, m=.1), "tail2": dict(c="#d4141c", r=.2, m=.1), "mirror": dict(c="#17181b", r=.35, m=.05), "cover": dict(c="#dce8f0", r=.05, m=0)}
 
 if __name__ == "__main__":
     glow = [[-2.17, y, s * z, .13, .10] for z, y in ((.40, .83), (.60, .81), (.76, .75), (.80, .66), (.74, .55)) for s in (1, -1)]
     build("p1gtr", "McLaren P1 GTR", dict(L=L, W=W, foot=.62, wsX=1.27, glow=glow, mats=MATS), bodywork, canopy, extras, wheel,
-        front=(FX, FR, .845, .265), rear=(RX, RR, .815, .335), hi=(11000, 1800), lo=(2000, 420, 1200))
+        front=(FX, FR, .845, .265), rear=(RX, RR, .815, .335), hi=(11000, 1800), lo=(2000, 420, 1200), crease=1.7)

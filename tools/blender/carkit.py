@@ -109,11 +109,12 @@ class Mesh:
         return hit
     def rim(s, mask):                                              # directed edges round a region
         T = s.T[mask]; E = np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); have = set(map(tuple, E.tolist())); return [e for e in map(tuple, E.tolist()) if (e[1], e[0]) not in have]
-    def pocket(s, mask, shift, wall="dark", floor=None, keep=False):  # sink a region: shift(P, N) gives the move for each point. keep: leave the outer skin too
+    def pocket(s, mask, shift, wall="dark", floor=None, keep=False, soft=False):  # sink a region: shift(P, N) gives the move for each point. keep: leave the outer skin too; soft: round shading along the wall
         rim = [e for e in s.rim(mask) if abs(s.P[e[0]][2]) + abs(s.P[e[1]][2]) > 1e-6]; low = s.take(mask); low.P = low.P + shift(low.P, low.N); low.N = low.normals()
         if floor: low.S[:] = floor
         a = np.array([e[0] for e in rim], int); b = np.array([e[1] for e in rim], int); d = shift(s.P, s.N); A, B = s.P[a], s.P[b]; A2, B2 = A + d[a], B + d[b]
         n = np.cross(B - A, A2 - A); k = len(a); q = np.arange(k); W = Mesh(np.vstack([A, B, A2, B2]), np.vstack([n] * 4), np.vstack([np.c_[q, q + k, q + 2 * k], np.c_[q + k, q + 3 * k, q + 2 * k]]), wall)
+        if soft: at = np.unique(np.round(W.P, 5), axis=0, return_inverse=True)[1].ravel(); N = np.zeros((at.max() + 1, 3)); np.add.at(N, at, n[np.tile(q, 4)]); W.N = unit(N[at])
         if not keep: s.T = s.T[~mask]; s.S = s.S[~mask]
         return s.add(low).add(W)
     def drop(s, mask): s.T = s.T[~mask]; s.S = s.S[~mask]; return s
@@ -307,8 +308,9 @@ def view(parts, path):                                             # plain JSON 
     import json; json.dump(out, open(path, "w"))
 
 # ── from the recipe's shapes to the game's file ──
-def build(name, title, head, bodywork, canopy, extras, wheel, front, rear, hi, lo):
+def build(name, title, head, bodywork, canopy, extras, wheel, front, rear, hi, lo, crease=1):
     """front, rear: hub x, hub y, hub z, tyre width. hi: triangles for the right half of the body and the canopy. lo: the same and the parts.
+    crease: above 1 darkens the shade on the paint, so that white cars show their folds.
     bodywork() -> body, lamp covers, smooth skin; canopy() -> canopy, smooth skin; extras(skins) -> parts, parts for the player's car only, unmirrored parts"""
     import multiprocessing, sys, carpack
     from pathlib import Path
@@ -318,9 +320,11 @@ def build(name, title, head, bodywork, canopy, extras, wheel, front, rear, hi, l
         full = lod == "hi"; B, C, X = (simplify(b, hi[0], line=6), simplify(c, hi[1]), Mesh().add(ex).add(fine)) if full else (simplify(b, lo[0], .06, 1.2, .3), simplify(c, lo[1], .06, 1.2, .3), simplify(ex, lo[2], .08, 1.9, -.2)); out = []
         wf, wr = wheel(front[1], front[3], full), wheel(rear[1], rear[3], full); wh = [shift(wf, *hubs["f"]), shift(wr, *hubs["r"])]
         body = Mesh().add(B).add(C).add(X); solid = [body, flipz(body)] + wh + [flipz(q) for q in wh]; ao = shade([body, one] + wh, solid)
-        seen = np.array([ao[0][t].max() > .02 for t in body.T]); body = Mesh(body.P, body.N, body.T[seen], body.S[seen])   # what nobody can see is left out
+        seen = np.array([ao[0][t].max() > .02 for t in body.T]); k = np.flatnonzero(~seen); T = body.T[k]
+        if len(k) and crease > 1: seen[k] = shade([Mesh(body.P[T].mean(1), body.N[T].sum(1), [])], solid)[0] > .10                       # corners in the dark, but a middle that shows (white cars only: the others stay as they were)
+        body = Mesh(body.P, body.N, body.T[seen], body.S[seen])   # what nobody can see is left out
         for at, sym, m, a in [("body", 1, body, ao[0]), ("wf", 0, wf, ao[2]), ("wr", 0, wr, ao[3])] + ([("body", 0, one, ao[1]), ("body", 1, cover, np.ones(len(cover.P)))] if full else []):
-            for s in sorted(set(m.S)): u, inv = np.unique(m.T[m.S == s], return_inverse=True); out.append(dict(lod=lod, at=at, slot=s, sym=sym, pos=np.maximum(m.P[u], [-9, -9, 0 if sym else -9]), nor=m.N[u], ao=a[u] * 0 + 1 if s in ("tail", "tail2", "lamp", "white") else a[u], tri=inv.reshape(-1, 3)))
+            for s in sorted(set(m.S)): u, inv = np.unique(m.T[m.S == s], return_inverse=True); out.append(dict(lod=lod, at=at, slot=s, sym=sym, pos=np.maximum(m.P[u], [-9, -9, 0 if sym else -9]), nor=m.N[u], ao=a[u] * 0 + 1 if s in ("tail", "tail2", "lamp", "white") else a[u] ** crease if s == "paint" else a[u] ** .3 if s == "inner" else a[u], tri=inv.reshape(-1, 3)))
         print(lod, "body", 2 * len(B.T), "canopy", 2 * len(C.T), "parts", 2 * len(X.T), "wheel", len(wf.T), "seen", 2 * len(body.T), flush=True)
         if "--view" in sys.argv: view([(body, 0), (one, 1), (cover, 0), (wh[0], 0), (wh[1], 0)], sys.argv[sys.argv.index("--view") + 1] + ("" if full else ".lo"))
         return out
