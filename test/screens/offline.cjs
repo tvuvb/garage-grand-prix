@@ -86,6 +86,14 @@ const ROOT = path.resolve(__dirname, "../.."), REAL = process.argv.includes("--r
     console.log("ok  two versions are never mixed");
     again.close();
   }
+  if (REAL) {                                                               // a computer on a slow connection: its cars arrive long after the page
+    const slow = await serve(path.join(dist, "offline"), (req, res) => { if (req.url !== "/js/pc/cars.js") return false; setTimeout(() => fs.readFile(path.join(dist, "offline/js/pc/cars.js"), (e, d) => res.writeHead(200, { "content-type": "text/javascript" }).end(d)), 1500); return true; });
+    const pc = await browser.newContext({ viewport: { width: 640, height: 360 } }); page = await pc.newPage(); page.on("pageerror", e => errors.push(e.message));
+    await page.goto(slow.url); await started(); await ready();
+    await pc.setOffline(true); slow.close(); await page.reload(); await started(); await ready();
+    await page.click('[data-class="sport"]'); await page.waitForFunction(async () => (await import("/js/carmodel.js")).hasModels([__game.settings.car]));
+    assert(await page.evaluate(() => __game.CARS.length > 5)); assert(!errors.length, errors.join()); console.log("ok  a computer saves its own cars too, even when they load late, and starts with no network");
+  }
   await browser.close(); fs.rmSync(tmp, { recursive: true, force: true });
   console.log("offline checks passed");
 })().catch(e => { console.error(e.message); process.exit(1); });

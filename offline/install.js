@@ -1,6 +1,7 @@
 // Only the Home Screen build loads this script. The garage can open while files are still downloading.
-addEventListener("load", () => {
-  const panel = document.querySelector(".stage .offline");
+addEventListener("load", async () => {
+  let panel;                                          // a computer fetches its extra cars before the garage is on the page
+  while (!(panel = document.querySelector(".stage .offline"))) await new Promise(done => setTimeout(done, 100));
   const status = panel.querySelector("span"), retry = panel.querySelector("button");
   panel.hidden = false;
   const sw = navigator.serviceWorker;
