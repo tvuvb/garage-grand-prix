@@ -222,13 +222,13 @@ for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs", ...detailed])
   for (const { spec: c, engine, record, cabin, trim } of MORE) {
     const s = straight(c), b = braking(c, 100), g = v => cornering(c, v).g, h = slideTest(c);
     ok(`${c.id} has everything a car needs`, !!(record && cabin && trim && c.blurb && c.facts.est.every(k => k in c.facts)) && Object.keys(CARS[0].phys).every(k => k in c.phys) && Object.keys(CARS[0].bars).every(k => c.bars[k] >= 0 && c.bars[k] <= 1) && ["cyl", "redline", "burble", "roll", "grit", "drive", "turbo"].every(k => Number.isFinite(engine[k])) && engine.formants.length === 3);
-    ok(`${c.id} drives like a prototype: 330 km/h, brakes second only to the GT3 RS, grip that grows with speed`, Math.abs(s.top - 330) < 8 && b > B.gt3rs && b < Math.min(B.p1gtr, B.one1) && g(150) > C.p1gtr && g(150) < C.gt3rs && g(250) > 1.6 * g(80), `${f1(s.top)} km/h, ${f1(b)} m, ${g(80).toFixed(2)} / ${g(150).toFixed(2)} / ${g(250).toFixed(2)} g`);
+    ok(`${c.id} drives like a prototype: 330 km/h, the best brakes, more grip at speed than any other car`, Math.abs(s.top - 330) < 8 && b < Math.min(...Object.values(B)) && g(150) > Math.max(...Object.values(C)) && g(250) > 1.6 * g(80), `${f1(s.top)} km/h, ${f1(b)} m, ${g(80).toFixed(2)} / ${g(150).toFixed(2)} / ${g(250).toFixed(2)} g`);
     ok(`${c.id} handbrake slide holds 2 s and recovers`, h.max > 15 && h.max < 60 && h.held > 1.6 && h.tRec > 0 && h.tRec < 1.6 && h.peakAfter < 6, `max ${f1(h.max)}°`);
     let worst = 0; const car = onPad(c, 200 / 3.6); for (let t = 0; t < 6; t += DT) { drive(car, { steer: Math.sin(t * 7) > 0 ? 1 : -1, throttle: .6 }); worst = Math.max(worst, Math.abs(car.sim.side / Math.max(car.speed, 5))); } ok(`${c.id} survives thumb flicks at 200 km/h`, worst < .5, `slip up to ${(worst * 57).toFixed(0)}°`);
     CARS.push(c);
   }
   const lap = by(c => solo(c.id, .95, 1)), t = id => lap[id].times[0], done = []; let bads = 0, stuck = 0;
-  ok("963 laps Monza between the One:1 and the P1 GTR, without touching a wall", t("p963") > t("one1") && t("p963") < t("p1gtr") && lap.p963.off < .5 && !lap.p963.hits, CARS.map(c => `${c.id} ${f1(t(c.id))}`).join(" "));
+  ok("963 is the fastest car round Monza, about 2 s ahead of the One:1, without touching a wall", CARS.every(c => c.id === "p963" || t(c.id) - t("p963") > 1.5) && t("one1") - t("p963") < 2.5 && lap.p963.off < .5 && !lap.p963.hits, CARS.map(c => `${c.id} ${f1(t(c.id))}`).join(" "));
   for (let seed = 1; seed <= 6; seed++) { const r = runRace({ playerId: seed % 2 ? "p963" : CARS[seed % 5].id, difficulty: seed % 3, seed, laps: 2 }); done.push(r.done && r.res.length === CARS.length); bads += r.nan + r.over; stuck = Math.max(stuck, r.stuck); }
   ok("six races with all six cars: everyone finishes, nobody stuck or outside the walls", done.every(Boolean) && !bads && stuck < 5, `longest stop ${f1(stuck)} s`);
 }
