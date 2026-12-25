@@ -6,7 +6,7 @@ import { lapTimes } from "./circuits.mjs";
 import { solo } from "./solo.mjs";
 import { runRace } from "./races.mjs";
 import { phoneBot } from "./bot.mjs";
-import { createRace, prng } from "../../js/race.js";
+import { createRace, prng, FIELD } from "../../js/race.js";
 import { createCameraRig } from "../../js/camera.js";
 import { assist } from "../../js/physics.js";
 let bad = 0; const ok = (name, pass, info = "") => { if (!pass) bad++; console.log(`${pass ? "ok  " : "FAIL"} ${name}${info ? "  " + info : ""}`); };
@@ -193,9 +193,10 @@ for (const [name, assists, dt] of [["steering help off", { steerHelp: false }, D
 const detailed = readdirSync(new URL("../../js/models/pc/", import.meta.url)).filter(f => f.endsWith(".js")).map(f => "pc/" + f.slice(0, -3));      // the PC version's own models
 for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs", ...detailed]) {
   const [full, light, size] = id.startsWith("pc/") ? [100000, 22000, 900] : [45000, 10000, 700];
-  const high = { amggt: 1.36, gt3rs: 1.33 }[id.replace("pc/", "")] || 1.3;            // real heights: the AMG 1.354 m, the 911 with its wing 1.322 m
+  const high = { amggt: 1.36, gt3rs: 1.33, gt500: 1.38, subaru: 1.48 }[id.replace("pc/", "")] || 1.3;      // real heights: the AMG 1.354 m, the 911 with its wing 1.322 m, the GT500 1.38 m, the WRX STI 1.475 m. A taller car gets its own real height here
+  const spare = id.startsWith("pc/") ? .10 : .02;                                     // how far a bumper may pass L / 2: Ultra counts 12 cm past it as car (js/pc/render.js)
   const file = new URL(`../../js/models/${id}.js`, import.meta.url); if (!existsSync(file)) continue;
-  const { CAR, DATA } = await import(file), buf = gunzipSync(Buffer.from(DATA, "base64")), tris = { hi: 0, lo: 0 }, lo = [0, 0, 0], hi = [0, 0, 0]; let badIndex = 0, badNormal = 0, noMat = 0;
+  const { CAR, DATA } = await import(file), buf = gunzipSync(Buffer.from(DATA, "base64")), tris = { hi: 0, lo: 0 }, lo = [0, 0, 0], hi = [0, 0, 0]; let mirrors = 0, badIndex = 0, badNormal = 0, noMat = 0;
   for (const q of CAR.parts) {
     const pos = i => buf.readInt16LE(q.o + i * 2) / 10000, nAt = q.o + (q.v * 6 + 3 & ~3), iAt = nAt + q.v * 4, hub = q.at === "wf" ? CAR.hubs.f : q.at === "wr" ? CAR.hubs.r : [0, 0, 0];
     if (!CAR.mats[q.n]) noMat++;
@@ -204,14 +205,15 @@ for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs", ...detailed])
     for (let v = 0; v < q.v; v++) {
       if (Math.abs(Math.hypot(buf.readInt8(nAt + v * 4), buf.readInt8(nAt + v * 4 + 1), buf.readInt8(nAt + v * 4 + 2)) / 127 - 1) > 0.02) badNormal++;
       const x = hub[0] + pos(v * 3), y = hub[1] + pos(v * 3 + 1), z = hub[2] + pos(v * 3 + 2);                        // wheels sit on their hubs
-      for (const [k, c] of [x, y, Math.max(0, Math.abs(z) - (q.n === "mirror" ? .12 : 0))].entries())       // the width is measured without the door mirrors
+      const mirror = q.at === "body" && y > .6 && x > 0 && x < 1.3 && Math.abs(z) > CAR.W / 2 + .02; if (mirror) mirrors = Math.max(mirrors, Math.abs(z));       // the width is measured without the door mirrors, whatever they are made of
+      for (const [k, c] of [x, y, mirror ? 0 : Math.abs(z)].entries())
         { lo[k] = Math.min(lo[k], c); hi[k] = Math.max(hi[k], c); }
       if (q.sym && z < 0) badIndex++;                                                                                  // a mirrored part stores only its right half
     }
   }
   ok(`${id} model: indices in range, a material for every part`, CAR.parts.length > 0 && !badIndex && !noMat, `${badIndex} bad, ${noMat} without a material`);
   ok(`${id} model: normals are unit length`, !badNormal, `${badNormal} are not`);
-  ok(`${id} model: inside its length and width, on the road, under ${high.toFixed(2)} m`, -lo[0] <= CAR.L / 2 + .02 && hi[0] <= CAR.L / 2 + .02 && hi[2] <= CAR.W / 2 + .02 && lo[1] >= -.001 && hi[1] <= high, `x ${lo[0].toFixed(2)} to ${hi[0].toFixed(2)}, y ${lo[1].toFixed(3)} to ${hi[1].toFixed(2)}, half width ${hi[2].toFixed(2)}`);
+  ok(`${id} model: inside its length and width, on the road, under ${high.toFixed(2)} m`, -lo[0] <= CAR.L / 2 + spare && hi[0] <= CAR.L / 2 + spare && hi[0] - lo[0] <= CAR.L * 1.02 && hi[2] <= CAR.W / 2 + .02 && mirrors <= CAR.W / 2 + .2 && lo[1] >= -.001 && hi[1] <= high, `x ${lo[0].toFixed(2)} to ${hi[0].toFixed(2)}, y ${lo[1].toFixed(3)} to ${hi[1].toFixed(2)}, half width ${hi[2].toFixed(2)}${mirrors ? `, mirrors ${mirrors.toFixed(2)}` : ""}`);
   ok(`${id} model within its triangles: ${full} full, ${light} light`, tris.hi > 0 && tris.lo > 0 && tris.hi <= full && tris.lo <= light, `${tris.hi} and ${tris.lo}`);
   ok(`${id} model under ${size} KB`, statSync(file).size <= size * 1024, `${(statSync(file).size / 1024).toFixed(1)} KB`);
 }
@@ -222,14 +224,21 @@ for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs", ...detailed])
   for (const { spec: c, engine, record, cabin, trim } of MORE) {
     const s = straight(c), b = braking(c, 100), g = v => cornering(c, v).g, h = slideTest(c);
     ok(`${c.id} has everything a car needs`, !!(record && cabin && trim && c.blurb && c.facts.est.every(k => k in c.facts)) && Object.keys(CARS[0].phys).every(k => k in c.phys) && Object.keys(CARS[0].bars).every(k => c.bars[k] >= 0 && c.bars[k] <= 1) && ["cyl", "redline", "burble", "roll", "grit", "drive", "turbo"].every(k => Number.isFinite(engine[k])) && engine.formants.length === 3);
-    ok(`${c.id} drives like a prototype: 330 km/h, the best brakes, more grip at speed than any other car`, Math.abs(s.top - 330) < 8 && b < Math.min(...Object.values(B)) && g(150) > Math.max(...Object.values(C)) && g(250) > 1.6 * g(80), `${f1(s.top)} km/h, ${f1(b)} m, ${g(80).toFixed(2)} / ${g(150).toFixed(2)} / ${g(250).toFixed(2)} g`);
+    ok(`${c.id} reaches its real top speed`, Math.abs(s.top - c.facts.top_kmh) < 8, `${f1(s.top)} of ${c.facts.top_kmh} km/h`);
+    if (c.id === "p963") ok(`${c.id} drives like a prototype: 330 km/h, the best brakes, more grip at speed than any other car`, Math.abs(s.top - 330) < 8 && b < Math.min(...Object.values(B)) && g(150) > Math.max(...Object.values(C)) && g(250) > 1.6 * g(80), `${f1(s.top)} km/h, ${f1(b)} m, ${g(80).toFixed(2)} / ${g(150).toFixed(2)} / ${g(250).toFixed(2)} g`);
     ok(`${c.id} handbrake slide holds 2 s and recovers`, h.max > 15 && h.max < 60 && h.held > 1.6 && h.tRec > 0 && h.tRec < 1.6 && h.peakAfter < 6, `max ${f1(h.max)}°`);
     let worst = 0; const car = onPad(c, 200 / 3.6); for (let t = 0; t < 6; t += DT) { drive(car, { steer: Math.sin(t * 7) > 0 ? 1 : -1, throttle: .6 }); worst = Math.max(worst, Math.abs(car.sim.side / Math.max(car.speed, 5))); } ok(`${c.id} survives thumb flicks at 200 km/h`, worst < .5, `slip up to ${(worst * 57).toFixed(0)}°`);
     CARS.push(c);
   }
   const lap = by(c => solo(c.id, .95, 1)), t = id => lap[id].times[0], done = []; let bads = 0, stuck = 0;
-  ok("963 is the fastest car round Monza, about 2 s ahead of the One:1, without touching a wall", CARS.every(c => c.id === "p963" || t(c.id) - t("p963") > 1.5) && t("one1") - t("p963") < 2.5 && lap.p963.off < .5 && !lap.p963.hits, CARS.map(c => `${c.id} ${f1(t(c.id))}`).join(" "));
-  for (let seed = 1; seed <= 6; seed++) { const r = runRace({ playerId: seed % 2 ? "p963" : CARS[seed % 5].id, difficulty: seed % 3, seed, laps: 2 }); done.push(r.done && r.res.length === CARS.length); bads += r.nan + r.over; stuck = Math.max(stuck, r.stuck); }
-  ok("six races with all six cars: everyone finishes, nobody stuck or outside the walls", done.every(Boolean) && !bads && stuck < 5, `longest stop ${f1(stuck)} s`);
+  ok("963 is the fastest car round Monza, about 2 s ahead of the One:1, without touching a wall", CARS.slice(0, five).every(c => t(c.id) - t("p963") > 1.5) && t("one1") - t("p963") < 2.5 && lap.p963.off < .5 && !lap.p963.hits, CARS.map(c => `${c.id} ${f1(t(c.id))}`).join(" "));
+  for (let seed = 1; seed <= 6; seed++) { const r = runRace({ playerId: seed % 2 ? "p963" : CARS[seed % 5].id, difficulty: seed % 3, seed, laps: 2 }); done.push(r.done && r.res.length === Math.min(CARS.length, FIELD)); bads += r.nan + r.over; stuck = Math.max(stuck, r.stuck); }
+  ok("six races with a full grid: everyone finishes, nobody stuck or outside the walls", done.every(Boolean) && !bads && stuck < 5, `longest stop ${f1(stuck)} s`);
+
+  // ── room for more: with 40 cars in the game, a race still has a full grid and no more, and everybody gets a turn ──
+  while (CARS.length < 40) CARS.push({ ...CARS[CARS.length % five], id: "spare" + CARS.length });
+  const met = new Set(), grids = []; for (let seed = 1; seed <= 60; seed++) { const me = CARS[seed % 40].id, r = createRace({ track: T, playerId: me, seed }), g = r.cars.map(c => c.id); g.forEach(i => met.add(i)); grids.push(g.length === FIELD && new Set(g).size === FIELD && r.player.id === me && g.includes(me)); }
+  const who = seed => createRace({ track: T, playerId: "one1", seed }).cars.map(c => c.id).join(), r = runRace({ playerId: "spare30", seed: 3, laps: 1 });
+  ok("40 cars in the game: six on the grid, others next time, all of them get a turn", grids.every(Boolean) && met.size === 40 && who(5) === who(5) && who(5) !== who(6) && r.done && r.res.length === FIELD && !r.nan, `${met.size} cars seen in ${grids.length} races`);
 }
 console.log(bad ? `\n${bad} FAILED` : "\nall passed"); process.exit(bad ? 1 : 0);

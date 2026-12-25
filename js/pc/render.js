@@ -3,7 +3,8 @@
 // Needs WebGL 2 with half-float buffers; createPicture() returns null without them and the game keeps the plain picture.
 import { DAY } from "../scenery-kit.js";
 import { dressTrack, asphalt, createReflections } from "./look.js";
-const THREE = window.THREE, CARS = 6;
+import { FIELD as CARS } from "../race.js";                     // the most cars it can light: a full grid
+const THREE = window.THREE;
 
 const VERT = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 const LINEAR = "vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); } vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }";

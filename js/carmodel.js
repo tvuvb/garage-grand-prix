@@ -39,12 +39,14 @@ async function loadPacked(id) {
   } catch (e) { console.warn("car model", id, e.message); }
 }
 
-export async function loadModels() {
+const asked = {}, done = new Set();
+export const hasModels = ids => ids.every(id => done.has(id));       // loaded, or tried and left to the garage engine
+export async function loadModels(ids = Object.keys(MODELS)) {
   const need = [["CAR_SPECS", "specs.js"], ["Car3D", "car3d.js"]];
   for (const [name, file] of need) if (!window[name]) await new Promise((ok, no) => {
     const s = document.createElement("script"); s.src = new URL("../garage/" + file, import.meta.url).href; s.onload = ok; s.onerror = no; document.head.appendChild(s);
   });
-  await Promise.all(Object.keys(MODELS).map(loadPacked));
+  await Promise.all(ids.map(id => asked[id] ||= loadPacked(id).then(() => { done.add(id); })));
 }
 
 /* ── merged geometry ── */
@@ -464,9 +466,12 @@ export function createShowroom() {
   scene.add(key, rim);
 
   const holder = new THREE.Group(); scene.add(holder);
-  let model = null, current = null, yaw = -0.62, lastAspect = 0;
+  let model = null, current = null, wanted = null, yaw = -0.62, lastAspect = 0;
   function setCar(id) {
-    if (id === current || !RECORDS[id]) return;
+    if (!RECORDS[id]) return;
+    wanted = id; holder.visible = hasModels([id]);
+    if (!holder.visible) { loadModels([id]).then(() => { if (wanted === id) setCar(id); }); return; }       // an empty stand for a moment
+    if (id === current) return;
     if (model) { holder.remove(model.group); model.dispose(); }
     current = id; model = createCarModel(id, { lod: "hi", env: null }); holder.add(model.group); lastAspect = 0;
   }

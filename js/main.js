@@ -2,14 +2,14 @@
 import "./stage.js";                                                              // first: everything is measured inside it
 import { TRACKS, trackData, getTrack } from "./tracks.js";
 import { CARS } from "./cars.js";
-import { createRace } from "./race.js";
+import { createRace, FIELD } from "./race.js";
 import { createCameraRig } from "./camera.js";
 import { createInput, upgrade } from "./input.js";
 import { createUI } from "./ui.js";
 import { createAudio, ENGINES } from "./audio.js";
 import { createScenery } from "./scenery.js";
 import { createEffects } from "./effects.js";
-import { loadModels, addCar, createCarModel, createShowroom } from "./carmodel.js";
+import { loadModels, hasModels, addCar, createCarModel, createShowroom } from "./carmodel.js";
 import { PC } from "./pc/detect.js";
 
 const THREE = window.THREE, STEP = 1 / 120, KEY = "garage-gp";
@@ -82,10 +82,12 @@ async function startRace(o) {
     clearRace(); mode = "loading"; ui.show("loading"); ui.progress(0.3, "Building " + trackData(o.trackId).name); await painted();
     track = getTrack(o.trackId); buildWorld(); ui.progress(0.9); await painted();
   }
+  const next = createRace({ track, playerId: o.carId, laps: o.laps, mode: o.mode, difficulty: o.difficulty, assists: { autoThrottle: settings.autoThrottle, steerHelp: settings.steerHelp } }), ids = next.cars.map(c => c.id);
+  if (!hasModels(ids)) { mode = "loading"; ui.show("loading"); ui.progress(0.5, "Bringing out the cars"); await loadModels(ids); ui.progress(0.9); await painted(); }
   while (renderer.getContext().isContextLost()) { mode = "loading"; ui.show("loading"); await painted(); }      // the phone took the graphics away: wait for them
   const old = models; models = []; clearRace(); opts = o;                        // the old cars go last, so their shaders are reused
   settings.car = o.carId; settings.track = o.trackId; save();
-  race = createRace({ track, playerId: o.carId, laps: o.laps, mode: o.mode, difficulty: o.difficulty, assists: { autoThrottle: settings.autoThrottle, steerHelp: settings.steerHelp } });
+  race = next;
   models = race.cars.map(c => { const m = createCarModel(c.id, { lod: c.isPlayer || ultra() ? "hi" : "lo" }); scene.add(m.group); return m; });
   if (picture && ultra()) { picture.dress(scenery, track); models.forEach((m, i) => picture.adopt(m, race.cars[i] === race.player)); }
   setCamera(settings.camera); rig.snap(race.player);
@@ -185,7 +187,7 @@ async function boot() {
   input = createInput(root, settings); input.setEnabled(false);
   input.on("camera", nextCamera); input.on("reset", () => mode === "race" && race.resetCar(race.player)); input.on("pause", () => mode === "pause" ? resume() : pause());
   ui.progress(0.15, "Opening the garage"); await wait();
-  await loadModels();
+  await loadModels(CARS.length > FIELD ? [settings.car] : undefined);              // more cars than race at once: the others load when they are needed
   showroom = createShowroom(); showroom.environment(renderer); showroom.setCar(settings.car);
   ui.progress(0.5, "Building " + track.name); await wait();
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2500); rig = createCameraRig(camera);

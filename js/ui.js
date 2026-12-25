@@ -153,7 +153,8 @@ export function createUI(root, { cars, tracks, settings, on }) {
     const f = c.facts || {};
     [`${f.power_hp?.toLocaleString("en-GB")} hp`, `${f.weight_kg?.toLocaleString("en-GB")} kg`, `${f.est?.includes("zeroTo100") ? "~" : ""}${f.zeroTo100} s`,
       mph ? `${Math.round(f.top_kmh / 1.609344)} mph` : `${f.top_kmh} km/h`].forEach((t, i) => { facts[i].textContent = t; });
-    dots.forEach((d, i) => d.setAttribute("aria-current", i === index));
+    const from = Math.max(0, Math.min(index - 3, cars.length - 7));               // at most seven dots, moving along with the choice
+    dots.forEach((d, i) => { d.setAttribute("aria-current", i === index); d.style.display = i < from || i > from + 6 ? "none" : ""; });
   }
   function pick(i) {
     const n = (i + cars.length) % cars.length; if (n === index) return;
