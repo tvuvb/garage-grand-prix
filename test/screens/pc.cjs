@@ -2,13 +2,12 @@
 // The PC version: starts by itself on a computer and never on a phone; Ultra draws a race without errors; a sim wheel (a pretend one) drives the car.
 const { chromium } = require("playwright"), serve = require("./server.cjs"), path = require("path"), fs = require("fs"), assert = require("assert");
 const ROOT = path.resolve(__dirname, "../.."), OUT = path.join(__dirname, "shots");
-const read = f => fs.readFileSync(path.join(ROOT, f), "utf8"), named = f => [...read(f).matchAll(/models\/pc\/(\w+)\.js/g)].map(m => m[1]);
-const DETAILED = [...new Set([...named("js/carmodel.js"), ...named("js/pc/cars.js")])];                // the ones the game uses
-const SPARE = fs.readdirSync(path.join(ROOT, "js/models/pc")).filter(f => f.endsWith(".js")).map(f => f.slice(0, -3)).filter(id => !DETAILED.includes(id));      // models waiting for a place in the game
+const read = f => fs.readFileSync(path.join(ROOT, f), "utf8"), named = (f, re) => [...read(f).matchAll(re)].map(m => m[1]);
+const DETAILED = [...named("js/carmodel.js", /models\/pc\/(\w+)\.js/g), ...named("js/pc/cars.js", /spec: \{ id: "(\w+)"/g)];
 const ok = (pass, what) => { assert(pass, what); console.log("ok  " + what); };
 
-async function open(browser, url, options, setup) {
-  const ctx = await browser.newContext(options); await setup?.(ctx); const page = await ctx.newPage(), errors = [], files = [];
+async function open(browser, url, options) {
+  const ctx = await browser.newContext(options); const page = await ctx.newPage(), errors = [], files = [];
   page.on("pageerror", e => errors.push(e.message)); page.on("console", m => m.type() === "error" && !/favicon|404/.test(m.text()) && errors.push(m.text()));
   page.on("request", r => files.push(new URL(r.url()).pathname));
   await page.addInitScript(() => {
@@ -25,24 +24,25 @@ async function open(browser, url, options, setup) {
   try {
     if (process.argv[2] !== "many") {
     const phone = await open(browser, server.url, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
-    ok(!phone.files.some(f => /\/js\/pc\/(render|look|hud)|\/models\/pc\/|pc\.css/.test(f)), "a phone loads none of the PC files");
+    ok(!phone.files.some(f => /\/js\/pc\/(render|look|hud|cars)|\/models\/pc\/|pc\.css/.test(f)), "a phone loads none of the PC files");
     ok(await phone.page.evaluate(() => !__game.picture && __game.settings.quality === 1 && !document.body.classList.contains("pc")), "a phone keeps its own graphics and controls");
+    ok(await phone.page.evaluate(() => __game.CARS.length === 5 && !document.querySelector(".classes, .rivals")), "a phone keeps its five cars, which all race together");
     await phone.ctx.close();
 
     const { ctx, page, errors, files } = await open(browser, server.url, { viewport: { width: 640, height: 360 } });
     ok(await page.evaluate(() => !!__game.picture && __game.settings.quality === 2), "a computer starts on Ultra");
-    for (const id of DETAILED) ok(files.some(f => f.endsWith(`/models/pc/${id}.js`)) && !files.some(f => f.endsWith(`/models/${id}.js`)), `a computer loads the detailed ${id} instead of the phone's`);
     ok(await page.locator('[data-seg="set:quality"] button').count() === 3 && !await page.locator('[data-switch="driftButton"]').count(), "Settings offers Ultra and leaves out the thumb controls");
-    await page.click('[data-act="go"]'); await page.waitForFunction(() => __game.race?.phase === "racing", null, { timeout: 90000 });
     for (const id of DETAILED) {
-      const glass = await page.evaluate(async id => { const { createCarModel } = await import("/js/carmodel.js"); return ["hi", "lo"].map(lod => { let n = 0; const m = createCarModel(id, { lod }); m.group.traverse(q => { if (q.name === "window") n++; }); m.dispose(); return n; }); }, id);
-      ok(glass[0] === 1 && glass[1] === 0, `${id} has clear windows up close, its light version is plain`);
+      const glass = await page.evaluate(async id => { const { createCarModel, loadModels } = await import("/js/carmodel.js"); await loadModels([id]); return ["hi", "lo"].map(lod => { let n = 0; const m = createCarModel(id, { lod }); m.group.traverse(q => { if (q.name === "window") n++; }); m.dispose(); return n; }); }, id);
+      ok(glass[0] === (id === "slr722" ? 0 : 1) && glass[1] === 0, `${id} has clear windows up close (the open 300 SLR has none), its light version is plain`);
+      ok(files.some(f => f.endsWith(`/models/pc/${id}.js`)) && !files.some(f => f.endsWith(`/models/${id}.js`)), `a computer loads the detailed ${id} instead of the phone's`);
     }
+    await page.click('[data-act="go"]'); await page.waitForFunction(() => __game.race?.phase === "racing", null, { timeout: 90000 });
     const car = () => page.evaluate(() => { const c = __game.race.player; return { time: __game.race.time, speed: c.speed, throttle: c.throttle, brake: c.brake, steer: c.steer }; });
     const until = t => page.waitForFunction(t => __game.race.time >= t, t, { timeout: 120000 });
     await page.evaluate(() => { wheel.axes[2] = -1; }); await until(2.5);
     const fast = await car(); ok(fast.throttle > 0.95 && fast.speed > 12, `the wheel's throttle pedal pulls the car away (${Math.round(fast.speed * 3.6)} km/h)`);
-    ok(await page.locator(".board li").count() === 6 && await page.locator(".board li.me").count() === 1, "the standings board lists all six cars");
+    ok(await page.evaluate(() => __game.race.cars.length >= 5 && __game.race.cars.every(c => c.spec.cls === __game.race.player.spec.cls) && document.querySelectorAll(".board li").length === __game.race.cars.length) && await page.locator(".board li.me").count() === 1, "the race keeps to the player's class and the standings board lists its cars");
     ok(await page.evaluate(() => { const g = document.querySelector("#view").getContext("webgl2"); __game.renderer.setRenderTarget(null); return g.getError() === 0; }), "the picture is drawn without graphics errors");
     fs.mkdirSync(OUT, { recursive: true }); await page.screenshot({ path: path.join(OUT, "pc-chase.png") });
     await page.evaluate(() => __game.setCamera("driver")); await until((await car()).time + 0.3); await page.screenshot({ path: path.join(OUT, "pc-driver.png") });
@@ -57,17 +57,19 @@ async function open(browser, url, options, setup) {
 
     }
     if (process.argv[2] === "ultra") return;
-    // many more cars than fit on the grid: every spare model joins, driving like the 963
-    const more = read("js/pc/cars.js") + `\nfor (const id of ${JSON.stringify(SPARE)}) MORE.push({ ...MORE[0], spec: { ...MORE[0].spec, id, name: id }, model: new URL("../models/pc/" + id + ".js", import.meta.url).href });`;
-    const big = await open(browser, server.url, { viewport: { width: 640, height: 360 } }, c => c.route("**/js/pc/cars.js", r => r.fulfill({ contentType: "text/javascript", body: more })));
-    const got = () => new Set(big.files.filter(f => /\/models\/(pc\/)?\w+\.js$/.test(f) && !/grandstand|tribune/.test(f))).size, total = DETAILED.length + SPARE.length, dots = () => big.page.locator(".dots button:visible").count();
-    ok(got() === 1 && await big.page.evaluate(() => __game.CARS.length) === total, `with ${total} cars the menu opens after loading one of them`);
-    ok(await dots() === Math.min(7, total), "the menu shows at most seven dots");
-    await big.page.click('[data-act="prev"]'); await big.page.waitForFunction(() => __game.settings.car !== __game.CARS[0].id); await big.page.waitForTimeout(1500);
-    ok(got() === 2 && await dots() === Math.min(7, total) && await big.page.locator('.dots [aria-current="true"]:visible').count() === 1, "the last car loads when it is chosen"); await big.page.screenshot({ path: path.join(OUT, "pc-many-menu.png") });
-    await big.page.click('[data-act="go"]'); await big.page.waitForFunction(() => __game.race?.phase === "racing", null, { timeout: 90000 });
-    ok(got() <= 7 && await big.page.evaluate(() => __game.race.cars.length === 6 && __game.race.player.id === __game.CARS.at(-1).id) && await big.page.locator(".board li").count() === 6, `a race has six of the ${total} cars and loads only those`);
-    ok(await big.page.evaluate(() => { const g = document.querySelector("#view").getContext("webgl2"); __game.renderer.setRenderTarget(null); return g.getError() === 0; }) && !big.errors.length, ["drawn on Ultra without errors", ...big.errors].join("\n  found: ")); await big.page.screenshot({ path: path.join(OUT, "pc-many-race.png") });
+    // more cars than fit on the grid, in classes
+    const big = await open(browser, server.url, { viewport: { width: 640, height: 360 } }), P = big.page, total = DETAILED.length;
+    const got = () => new Set(big.files.filter(f => /\/models\/(pc\/)?\w+\.js$/.test(f) && !/grandstand|tribune/.test(f))).size, chosen = () => P.evaluate(() => __game.CARS.find(c => c.id === __game.settings.car).cls);
+    const dots = () => P.locator(".dots button:visible").count(), shot = n => P.screenshot({ path: path.join(OUT, n) }), raced = () => P.waitForFunction(() => __game.race?.phase === "racing", null, { timeout: 90000 });
+    fs.mkdirSync(OUT, { recursive: true });
+    ok(got() === 1 && await P.evaluate(() => __game.CARS.length) === total, `with ${total} cars the menu opens after loading one of them`);
+    for (const k of ["super", "sport"]) { await P.click(`[data-class="${k}"]`); await P.waitForTimeout(1200); ok(await chosen() === k && await P.locator('[data-class][aria-checked="true"]').getAttribute("data-class") === k && await dots() === await P.evaluate(k => Math.min(7, __game.CARS.filter(c => c.cls === k).length), k) && await P.locator('.dots [aria-current="true"]:visible').count() === 1, `the ${k} button goes to that class, with a dot for each of its cars, seven at most`); }
+    ok(got() === 3, "a car loads when it is chosen"); await shot("pc-class-menu.png");
+    await P.click('[data-act="go"]'); await raced();
+    ok(await P.evaluate(() => __game.race.cars.length === 5 && __game.race.cars.every(c => c.spec.cls === "sport")) && got() === 7, "a sport class race has the five sport cars and loads only those"); await shot("pc-class-race.png");
+    await P.keyboard.press("Escape"); await P.click('.pause [data-act="quit"]'); await P.click('[data-seg="rivals"] [data-v="all"]'); await P.click('[data-act="go"]'); await raced();
+    ok(await P.evaluate(() => __game.race.cars.length === 6 && __game.race.player.spec.cls === "sport" && __game.race.cars.some(c => c.spec.cls !== "sport")), "All classes brings five cars from any class");
+    ok(await P.evaluate(() => { const g = document.querySelector("#view").getContext("webgl2"); __game.renderer.setRenderTarget(null); return g.getError() === 0; }) && !big.errors.length, ["drawn on Ultra without errors", ...big.errors].join("\n  found: "));
     await big.ctx.close();
     console.log("all passed");
   } finally { await browser.close(); server.close(); }

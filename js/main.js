@@ -1,7 +1,7 @@
 // Garage Grand Prix: joins the pieces. Renderer, loop, and switching between the garage and the race.
 import "./stage.js";                                                              // first: everything is measured inside it
 import { TRACKS, trackData, getTrack } from "./tracks.js";
-import { CARS } from "./cars.js";
+import { CARS, CLASSES } from "./cars.js";
 import { createRace, FIELD } from "./race.js";
 import { createCameraRig } from "./camera.js";
 import { createInput, upgrade } from "./input.js";
@@ -82,7 +82,7 @@ async function startRace(o) {
     clearRace(); mode = "loading"; ui.show("loading"); ui.progress(0.3, "Building " + trackData(o.trackId).name); await painted();
     track = getTrack(o.trackId); buildWorld(); ui.progress(0.9); await painted();
   }
-  const next = createRace({ track, playerId: o.carId, laps: o.laps, mode: o.mode, difficulty: o.difficulty, assists: { autoThrottle: settings.autoThrottle, steerHelp: settings.steerHelp } }), ids = next.cars.map(c => c.id);
+  const next = createRace({ track, playerId: o.carId, laps: o.laps, mode: o.mode, difficulty: o.difficulty, rivals: o.rivals, assists: { autoThrottle: settings.autoThrottle, steerHelp: settings.steerHelp } }), ids = next.cars.map(c => c.id);
   if (!hasModels(ids)) { mode = "loading"; ui.show("loading"); ui.progress(0.5, "Bringing out the cars"); await loadModels(ids); ui.progress(0.9); await painted(); }
   while (renderer.getContext().isContextLost()) { mode = "loading"; ui.show("loading"); await painted(); }      // the phone took the graphics away: wait for them
   const old = models; models = []; clearRace(); opts = o;                        // the old cars go last, so their shaders are reused
@@ -173,7 +173,7 @@ function tick(dt) {
 
 /* ── start ── */
 async function boot() {
-  if (PC) { for (const c of (await import("./pc/cars.js")).MORE) { CARS.push(c.spec); ENGINES[c.spec.id] = c.engine; addCar(c); } knownCar(); }
+  if (PC) { for (const c of (await import("./pc/cars.js")).MORE) { CARS.push(c.spec); ENGINES[c.spec.id] = c.engine; addCar(c); } const rank = c => CLASSES.findIndex(k => k[0] === c.cls); CARS.sort((a, b) => rank(a) - rank(b)); knownCar(); }
   ui = createUI(root, { cars: CARS, tracks: TRACKS, settings, on: {
     select: id => { settings.car = id; save(); showroom?.setCar(id); audio.ui("tick"); },
     start: o => { audio.unlock(); startRace(o).catch(failed); }, pause, resume, restart: () => startRace(opts).catch(failed), quit, setting: applySetting,

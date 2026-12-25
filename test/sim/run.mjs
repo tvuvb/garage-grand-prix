@@ -230,8 +230,18 @@ for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs", ...detailed])
     let worst = 0; const car = onPad(c, 200 / 3.6); for (let t = 0; t < 6; t += DT) { drive(car, { steer: Math.sin(t * 7) > 0 ? 1 : -1, throttle: .6 }); worst = Math.max(worst, Math.abs(car.sim.side / Math.max(car.speed, 5))); } ok(`${c.id} survives thumb flicks at 200 km/h`, worst < .5, `slip up to ${(worst * 57).toFixed(0)}°`);
     CARS.push(c);
   }
-  const lap = by(c => solo(c.id, .95, 1)), t = id => lap[id].times[0], done = []; let bads = 0, stuck = 0;
+  const { CLASSES } = await import("../../js/cars.js"), lap = by(c => solo(c.id, .95, 1)), t = id => lap[id].times[0], done = []; let bads = 0, stuck = 0;
   ok("963 is the fastest car round Monza, about 2 s ahead of the One:1, without touching a wall", CARS.slice(0, five).every(c => t(c.id) - t("p963") > 1.5) && t("one1") - t("p963") < 2.5 && lap.p963.off < .5 && !lap.p963.hits, CARS.map(c => `${c.id} ${f1(t(c.id))}`).join(" "));
+  // ── classes: cars that are really close to each other on the track, and a race that keeps to one class ──
+  let before = 0;
+  for (const [k, name] of CLASSES) {
+    const all = CARS.filter(c => c.cls === k), laps = all.map(c => t(c.id)), mean = laps.reduce((a, b) => a + b, 0) / all.length, fast = Math.min(...laps), slow = Math.max(...laps);
+    ok(`${name} class: at least five cars, laps of Monza within 5 %, slower than the class above`, all.length >= 5 && slow / fast < 1.05 && mean > before + 2, `${fast.toFixed(1)} to ${slow.toFixed(1)} s: ${all.map(c => c.id).join(" ")}`); before = mean;
+    ok(`${name} class: nobody leaves the road on a clean lap`, all.every(c => lap[c.id].off < .5 && !lap[c.id].hits));
+    const r = runRace({ playerId: all[1].id, difficulty: 1, seed: 11, laps: 1, rivals: "class" });
+    ok(`${name} class race: only its own cars, everyone finishes, nobody stuck`, r.done && r.res.length === Math.min(all.length, FIELD) && r.res.every(q => all.some(c => c.id === q.id)) && !r.nan && !r.over && r.stuck < 5, `longest stop ${f1(r.stuck)} s`);
+  }
+  ok("every car has a class", CARS.every(c => CLASSES.some(k => k[0] === c.cls)));
   for (let seed = 1; seed <= 6; seed++) { const r = runRace({ playerId: seed % 2 ? "p963" : CARS[seed % 5].id, difficulty: seed % 3, seed, laps: 2 }); done.push(r.done && r.res.length === Math.min(CARS.length, FIELD)); bads += r.nan + r.over; stuck = Math.max(stuck, r.stuck); }
   ok("six races with a full grid: everyone finishes, nobody stuck or outside the walls", done.every(Boolean) && !bads && stuck < 5, `longest stop ${f1(stuck)} s`);
 

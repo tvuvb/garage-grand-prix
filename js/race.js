@@ -11,16 +11,16 @@ const LUCK = .045;                                            // qualifying luck
 const PRESS = 5, SLIP = .9, SLIPT = 3;                        // seconds held up before the car in front makes a mistake, its pace while it lasts, seconds
 const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: 0 };
 
-// everyone else, or a different handful each race once the game has more cars than fit on the grid
-function rivals(playerId, seed) {
-  const me = carById(playerId), all = CARS.filter(c => c !== me), draw = prng(seed ^ 0x2F6E2B1);
+// everyone else (or everyone else in the player's class), and a different handful each race when that is more than fits on the grid
+function pickRivals(playerId, seed, sameClass) {
+  const me = carById(playerId), all = CARS.filter(c => c !== me && (!sameClass || c.cls === me.cls)), draw = prng(seed ^ 0x2F6E2B1);
   while (all.length > FIELD - 1) all.splice(Math.floor(draw() * all.length), 1);
   return all;
 }
 
-export function createRace({ track: T, playerId = CARS[0].id, laps = 3, mode = "race", difficulty = 1, assists = {}, seed = (Math.random() * 1e9) | 0, grid } = {}) {
+export function createRace({ track: T, playerId = CARS[0].id, laps = 3, mode = "race", difficulty = 1, assists = {}, rivals = "all", seed = (Math.random() * 1e9) | 0, grid } = {}) {
   const rnd = prng(seed), trial = mode === "trial", aids = { autoThrottle: true, steerHelp: true, ...assists }, level = LEVELS[clamp(difficulty | 0, 0, 2)], AIDE = { go: true };
-  const player = createCar(carById(playerId), true), others = trial ? [] : rivals(playerId, seed).map(c => createCar(c, false));
+  const player = createCar(carById(playerId), true), others = trial ? [] : pickRivals(playerId, seed, rivals === "class").map(c => createCar(c, false));
   // Qualifying: rivals line up by how quick their car is on this circuit, plus a bit of luck, and whoever qualified well is also on form in the race.
   const quali = new Map(others.map(c => [c, speedProfile(T, c.spec).time * (1 + (rnd() - .5) * 2 * LUCK)])); others.sort((a, b) => quali.get(a) - quali.get(b));
   const slot = grid == null ? others.length : clamp(grid, 0, others.length), cars = others.slice(); cars.splice(slot, 0, player);          // cars[] keeps grid order
