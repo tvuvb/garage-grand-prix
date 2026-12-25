@@ -47,16 +47,21 @@ TAIL = [[(-1.955, .667, 0), (-1.996, .605, 0), (-2.036, .52, 0), (-2.050, .44, 0
     [(-1.785, .785, .795), (-1.895, .690, .810), (-1.945, .56, .826), (-1.962, .44, .840), (-1.966, .360, .845), (-1.790, .122, .800)],
     [(-1.670, .772, .920), (-1.770, .680, .955), (-1.835, .55, .965), (-1.860, .44, .972), (-1.858, .370, .972), (-1.730, .140, .930)]]
 END = len(XS) - 1
-def btop(i, j):
+def flank(p):                                                    # the body narrows behind the rear wheels, measured straight from behind; the tail lamps' outer edge stays
+    x, y, z = p; w = float(np.clip((z - .845) / .085, 0, 1)); w = w * w * (3 - 2 * w)
+    return x, y, z - w * float(np.interp(x, [-1.95, -1.88, -1.80, -1.70, -1.60, -1.45], [.030, .040, .043, .034, .018, 0]) * np.interp(y, [.28, .38, .47, .60, .68, .76, .80], [.25, .70, .86, .86, 1.05, 1.10, .9]))
+def btop(i, j): return flank(btop0(i, j))
+def bskirt(i, j, k): return flank(bskirt0(i, j, k))
+def btop0(i, j):
     a = A[j]
     if i == 0: return NOSE[j][0]
     if i == END: return TAIL[j][0]
     x = XS[i] + (NOSE[j][0][0] - XS[0]) * [1, .93, .80, .58, .33, .12][i] if i < 6 else XS[i] + (TAIL[j][0][0] - XS[-1]) * [.10, .32, .62, .85][i - END + 4] if i >= END - 4 else XS[i]
     return x, LINES[j](x), a * HALF(x)
-def bskirt(i, j, k):
+def bskirt0(i, j, k):
     if i == 0: return NOSE[j][k]
     if i == END: return TAIL[j][k]
-    x, y, z = btop(i, j); d = DOWN[k]; lo = LOW(x); t = [0, .70, .91, .97, 1, 1][k]; w = OUT(x) if k < 4 else OUTL(x)
+    x, y, z = btop0(i, j); d = DOWN[k]; lo = LOW(x); t = [0, .70, .91, .97, 1, 1][k]; w = OUT(x) if k < 4 else OUTL(x)
     e = [.55, .2, 0][i - 1] if i < 4 else [0, .2, .55][i - END + 3] if i >= END - 3 else 0; c = NOSE[6][k] if i < 4 else TAIL[6][k]; b = NOSE[6][0] if i < 4 else TAIL[6][0]      # the corner panels lead into the nose and the tail
     return x + e * (c[0] - b[0]), y + (lo - y) * d, z + (w - z) * t
 
