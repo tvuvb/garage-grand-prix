@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [controls.cjs, trial.cjs, drive.cjs, offline.cjs, offline.cjs --real]
+        check: [controls.cjs, trial.cjs, drive.cjs, pc.cjs, offline.cjs, offline.cjs --real]
     steps:
       - uses: actions/checkout@v7
       - run: npm install --no-save --no-package-lock playwright@1.63.0

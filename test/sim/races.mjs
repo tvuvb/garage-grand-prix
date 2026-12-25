@@ -3,9 +3,9 @@ import { CARS, DT } from "./bench.mjs";
 import { getTrack } from "../../js/tracks.js";
 import { createRace, prng } from "../../js/race.js";
 import { phoneBot } from "./bot.mjs";
-export function runRace({ playerId = "gt3rs", difficulty = 1, seed = 1, laps = 2, bot0, dt = DT, assists, mode, maxT = 170, track = "monza" } = {}) {
+export function runRace({ playerId = "gt3rs", difficulty = 1, seed = 1, laps = 2, bot0, dt = DT, assists, mode, rivals, maxT = 170, track = "monza" } = {}) {
   const T = getTrack(track);
-  const race = createRace({ track: T, playerId, laps, difficulty, seed, assists, mode }), bot = phoneBot(T, prng(seed * 7 + 1), bot0), o = { hits: 0, hard: 0, wall: 0, aiHit: 0, nan: 0, stuck: 0, off: 0, resets: 0, over: 0, chicane: null, deep: 0, aiOff: 0, tow: 0, passes: 0, botSpin: 0, firstHits: 0 };
+  const race = createRace({ track: T, playerId, laps, difficulty, seed, assists, mode, rivals }), bot = phoneBot(T, prng(seed * 7 + 1), bot0), o = { hits: 0, hard: 0, wall: 0, aiHit: 0, nan: 0, stuck: 0, off: 0, resets: 0, over: 0, chicane: null, deep: 0, aiOff: 0, tow: 0, passes: 0, botSpin: 0, firstHits: 0 };
   const still = new Map(race.cars.map(c => [c, 0])); let after = 0, player;
   for (let t = 0; t < maxT * laps; t += dt) {
     race.step(dt, bot(race.player, dt, race.cars));

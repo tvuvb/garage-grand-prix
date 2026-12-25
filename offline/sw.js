@@ -1,6 +1,7 @@
 // Offline play. tools/build.mjs fills in the version and the file list. Each version has its own cache and serves only from it,
+// (a computer asks for sw.js?pc=1 and gets the PC version's files too; a phone never downloads those),
 // and a new version waits until every window of the old one has closed, so two versions are never mixed.
-const VERSION = "__VERSION__", FILES = __FILES__, CACHE = "ggp-" + VERSION;
+const VERSION = "__VERSION__", FILES = __FILES__.concat(location.search ? __PCFILES__ : []), CACHE = "ggp-" + VERSION;
 
 async function store(cache, file) {
   const res = await fetch(file, { cache: "reload" });

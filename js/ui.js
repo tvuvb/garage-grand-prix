@@ -1,5 +1,7 @@
 // Screens and race display. Writes to the page only when something changes.
 import { point, rect, turned } from "./stage.js";
+import { PC } from "./pc/detect.js";
+import { CLASSES } from "./cars.js";
 const MENU_KEY = "garage-gp-menu";
 const MODES = [["race", "Race"], ["trial", "Time trial"]], LAPS = [[1, "1"], [3, "3"], [5, "5"]], LEVELS = [[0, "Easy"], [1, "Fair"], [2, "Hard"]];
 const STATS = [["speed", "Speed"], ["accel", "Acceleration"], ["grip", "Grip"], ["brakes", "Brakes"], ["drift", "Drift"]];
@@ -11,8 +13,9 @@ const SETTINGS = [
   ["steerSide", "Steering side", [["left", "Left"], ["right", "Right"]]],
   ["sound", "Sound volume", "range"],
   ["units", "Speed in", [["km/h", "km/h"], ["mph", "mph"]]],
-  ["quality", "Graphics", [[1, "High"], [0, "Light"]]]
-];
+  ["quality", "Graphics", [...(PC ? [[2, "Ultra"]] : []), [1, "High"], [0, "Light"]]]
+].filter(([k]) => !PC || k !== "driftButton" && k !== "steerSide");                      // those two are for thumbs
+const SHORTCUTS = PC ? `<p class="shortcuts"><kbd>↑ ↓ ← →</kbd> or <kbd>W A S D</kbd> drive, <kbd>Space</kbd> handbrake, <kbd>C</kbd> camera, <kbd>B</kbd> look back, <kbd>R</kbd> back on track, <kbd>Esc</kbd> pause</p>` : "";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 - n % 10 !== 10) * (n % 10 < 4) * (n % 10)]);
 export const lapClock = (t, places = 2) => {
@@ -35,7 +38,8 @@ function shades(hex) {
 
 export function createUI(root, { cars, tracks, settings, on }) {
   const stored = (() => { try { return JSON.parse(localStorage.getItem(MENU_KEY) || "{}") || {}; } catch { return {}; } })();
-  const opt = Object.assign({ mode: "race", laps: 3, difficulty: 0 }, stored);
+  const opt = Object.assign({ mode: "race", laps: 3, difficulty: 0, rivals: "class" }, stored);
+  const classes = PC ? CLASSES.filter(([k]) => cars.some(c => c.cls === k)) : [], className = k => CLASSES.find(q => q[0] === k)?.[1];      // a phone's five cars always race together
   const remember = () => { try { localStorage.setItem(MENU_KEY, JSON.stringify(opt)); } catch { /* private mode */ } };
   let index = Math.max(0, cars.findIndex(c => c.id === settings.car)), screen = "", sheetFrom = null;
   const touchy = "ontouchstart" in window || navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches;
@@ -54,6 +58,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
       <div class="offline" hidden><span role="status"></span><button type="button" hidden>Retry</button></div>
       <button type="button" class="round arrow prev" data-act="prev" aria-label="Previous car">${ARROW("M15 4l-8 8 8 8")}</button>
       <button type="button" class="round arrow next" data-act="next" aria-label="Next car">${ARROW("M9 4l8 8-8 8")}</button>
+      ${classes.length > 1 ? `<div class="seg classes" role="radiogroup" aria-label="Class">${classes.map(([k, t]) => `<button type="button" role="radio" data-class="${k}">${t}</button>`).join("")}</div>` : ""}
       <div class="dots">${cars.map((c, i) => `<button type="button" data-car="${i}" aria-label="${esc(c.name)}"><i></i></button>`).join("")}</div>
     </div>
     <div class="side">
@@ -67,6 +72,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
       <div class="setup">
         <div class="row">${seg("set:track", "Track", tracks.map(t => [t.id, t.name]))}${seg("mode", "Mode", MODES)}</div>
         <div class="row rules"><div class="lapbox">${seg("laps", "Laps", LAPS)}<span class="free">Unlimited laps</span></div>${seg("difficulty", "Difficulty", LEVELS)}</div>
+        ${classes.length > 1 ? `<div class="row rivals">${seg("rivals", "Rivals", [["class", "Same class"], ["all", "All classes"]])}</div>` : ""}
         <button type="button" class="go" data-act="go">Go</button>
       </div>
     </div>
@@ -104,7 +110,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
         o === "range" ? `<input type="range" min="0" max="1" step="0.05" data-range="${k}" aria-label="${label}">`
         : o ? seg("set:" + k, label, o)
         : `<button type="button" role="switch" class="switch" data-switch="${k}" aria-label="${label}"><i></i></button>`}</div>`).join("")}</div>
-    <p class="credit">Track map: TUMFTM racetrack database, © OpenStreetMap contributors. 3D: three.js.</p></div>
+    ${SHORTCUTS}<p class="credit">Track map: TUMFTM racetrack database, © OpenStreetMap contributors. 3D: three.js.</p></div>
   </section>
 
   <section class="coach" hidden>
@@ -145,13 +151,16 @@ export function createUI(root, { cars, tracks, settings, on }) {
     if (c.accent) wrap.style.setProperty("--car-oncard", shades(c.accent).onCard);
     title.textContent = c.name;
     fitTitle();
-    card.querySelector(".maker").textContent = `${c.maker}, ${c.year}`;
+    card.querySelector(".maker").textContent = `${c.maker}, ${c.year}${classes.length > 1 ? `, ${className(c.cls)} class` : ""}`;
     card.querySelector(".blurb").textContent = c.blurb || "";
     bars.forEach(b => { b.style.transform = `scaleX(${Math.max(0.03, Math.min(1, c.bars?.[b.dataset.stat] ?? 0))})`; });
     const f = c.facts || {};
     [`${f.power_hp?.toLocaleString("en-GB")} hp`, `${f.weight_kg?.toLocaleString("en-GB")} kg`, `${f.est?.includes("zeroTo100") ? "~" : ""}${f.zeroTo100} s`,
       mph ? `${Math.round(f.top_kmh / 1.609344)} mph` : `${f.top_kmh} km/h`].forEach((t, i) => { facts[i].textContent = t; });
-    dots.forEach((d, i) => d.setAttribute("aria-current", i === index));
+    const mine = cars.map((q, i) => i).filter(i => classes.length < 2 || cars[i].cls === c.cls), at = mine.indexOf(index);      // the dots are this class's cars,
+    const from = Math.max(0, Math.min(at - 3, mine.length - 7)), seen = mine.slice(from, from + 7);                             // at most seven of them, moving along with the choice
+    dots.forEach((d, i) => { d.setAttribute("aria-current", i === index); d.style.display = seen.includes(i) ? "" : "none"; });
+    $$("[data-class]").forEach(b => { const is = b.dataset.class === c.cls; b.setAttribute("aria-checked", is); b.tabIndex = is ? 0 : -1; });
   }
   function pick(i) {
     const n = (i + cars.length) % cars.length; if (n === index) return;
@@ -188,12 +197,12 @@ export function createUI(root, { cars, tracks, settings, on }) {
   function change(key, value) { settings[key] = value; checks(); on.setting?.(key, value); }
 
   function start() {
-    if (touchy && !stored.coached3) { coach.hidden = false; coach.querySelector(".go").focus({ preventScroll: true }); return; }
+    if (touchy && !PC && !stored.coached3) { coach.hidden = false; coach.querySelector(".go").focus({ preventScroll: true }); return; }
     launch();
   }
   function launch() {
     coach.hidden = true; if (!stored.coached3) { stored.coached3 = opt.coached3 = true; remember(); }           // 3: shown again when the pedals changed
-    on.start?.({ carId: cars[index].id, trackId: settings.track, mode: opt.mode, laps: opt.mode === "trial" ? 999 : opt.laps, difficulty: opt.difficulty });
+    on.start?.({ carId: cars[index].id, trackId: settings.track, mode: opt.mode, laps: opt.mode === "trial" ? 999 : opt.laps, difficulty: opt.difficulty, rivals: classes.length > 1 ? opt.rivals : "all" });
   }
   coach.addEventListener("click", launch);
 
@@ -216,11 +225,12 @@ export function createUI(root, { cars, tracks, settings, on }) {
   wrap.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.car != null) pick(+b.dataset.car);
+    else if (b.dataset.class) { if (b.dataset.class !== cars[index].cls) pick(cars.findIndex(c => c.cls === b.dataset.class)); }
     else if (b.dataset.switch) change(b.dataset.switch, !settings[b.dataset.switch]);
     else if (b.parentNode.dataset.seg) {
       const name = b.parentNode.dataset.seg;
       if (name.startsWith("set:")) { const k = name.slice(4), v = k === "quality" ? +b.dataset.v : b.dataset.v; if (settings[k] !== v) change(k, v); }
-      else { opt[name] = name === "mode" ? b.dataset.v : +b.dataset.v; remember(); checks(); }
+      else { opt[name] = name === "mode" || name === "rivals" ? b.dataset.v : +b.dataset.v; remember(); checks(); }
     } else ACT[b.dataset.act]?.();
     if (!b.dataset.car && !["prev", "next"].includes(b.dataset.act)) ping("tick");
   });

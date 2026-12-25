@@ -4,7 +4,7 @@ const THREE = window.THREE;
 
 const MARKS = 1800, PUFFS = 260, SPARKS = 120, STREAKS = 36, CARS = 16;
 
-export function createEffects(track) {
+export function createEffects(track, { streaks = true } = {}) {
   const group = new THREE.Group(); group.name = "effects";
   const dyn = (n, size) => new THREE.BufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage);
   const object = (Type, geo, mat, name, order) => { const o = new Type(geo, mat); o.name = name; o.frustumCulled = false; o.renderOrder = order; group.add(o); return o; };
@@ -148,7 +148,7 @@ export function createEffects(track) {
     // slipstream: air rushing past the camera
     const p = race.player, want = p && p.draft > 0.08 && p.speed > 20 ? Math.min(1, p.draft) : 0;
     draft += (want - draft) * Math.min(1, dt * 5);
-    streak.o.visible = draft > 0.03;
+    streak.o.visible = streaks && draft > 0.03;
     if (streak.o.visible) {
       streak.o.position.copy(camera.position); streak.o.quaternion.copy(camera.quaternion);
       for (let i = 0; i < STREAKS; i++) {

@@ -6,13 +6,21 @@ import { createDriver, driveAI, speedProfile, racingLine, LEVELS } from "./ai.js
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const GRID = { first: 8, gap: 8, side: 2.7 };          // metres: pole behind the line, stagger per place, offset from the centre (pole on the left)
 export const prng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+export const FIELD = 6;                                       // cars in a race, the player's included, however many the game has
 const LUCK = .045;                                            // qualifying luck: up to this share of a lap, either way
 const PRESS = 5, SLIP = .9, SLIPT = 3;                        // seconds held up before the car in front makes a mistake, its pace while it lasts, seconds
 const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: 0 };
 
-export function createRace({ track: T, playerId = CARS[0].id, laps = 3, mode = "race", difficulty = 1, assists = {}, seed = (Math.random() * 1e9) | 0, grid } = {}) {
+// everyone else (or everyone else in the player's class), and a different handful each race when that is more than fits on the grid
+function pickRivals(playerId, seed, sameClass) {
+  const me = carById(playerId), all = CARS.filter(c => c !== me && (!sameClass || c.cls === me.cls)), draw = prng(seed ^ 0x2F6E2B1);
+  while (all.length > FIELD - 1) all.splice(Math.floor(draw() * all.length), 1);
+  return all;
+}
+
+export function createRace({ track: T, playerId = CARS[0].id, laps = 3, mode = "race", difficulty = 1, assists = {}, rivals = "all", seed = (Math.random() * 1e9) | 0, grid } = {}) {
   const rnd = prng(seed), trial = mode === "trial", aids = { autoThrottle: true, steerHelp: true, ...assists }, level = LEVELS[clamp(difficulty | 0, 0, 2)], AIDE = { go: true };
-  const player = createCar(carById(playerId), true), others = trial ? [] : CARS.filter(c => c.id !== player.id).map(c => createCar(c, false));
+  const player = createCar(carById(playerId), true), others = trial ? [] : pickRivals(playerId, seed, rivals === "class").map(c => createCar(c, false));
   // Qualifying: rivals line up by how quick their car is on this circuit, plus a bit of luck, and whoever qualified well is also on form in the race.
   const quali = new Map(others.map(c => [c, speedProfile(T, c.spec).time * (1 + (rnd() - .5) * 2 * LUCK)])); others.sort((a, b) => quali.get(a) - quali.get(b));
   const slot = grid == null ? others.length : clamp(grid, 0, others.length), cars = others.slice(); cars.splice(slot, 0, player);          // cars[] keeps grid order

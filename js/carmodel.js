@@ -2,6 +2,7 @@
 // hi: paint, everything else, wheels, shadow (+ livery / headlamp covers) · lo: body, wheels, shadow.
 // The four wheels live in one mesh; a vertex shader spins and steers each about its own hub, so calipers stay put.
 // A car with a sculpted model in models/ (packed by tools/blender/carpack.py) uses that instead, at both levels of detail.
+import { PC } from "./pc/detect.js";
 import { carById } from "./cars.js";
 const THREE = window.THREE;
 
@@ -17,11 +18,15 @@ let outdoorEnv = null;
 
 /* ── sculpted models ── */
 const MODELS = { one1: "./models/one1.js", murcielago: "./models/murcielago.js", p1gtr: "./models/p1gtr.js", amggt: "./models/amggt.js", gt3rs: "./models/gt3rs.js" }, packed = {};
+const DETAILED = PC ? { p1gtr: "./models/pc/p1gtr.js", gt3rs: "./models/pc/gt3rs.js", amggt: "./models/pc/amggt.js", one1: "./models/pc/one1.js", murcielago: "./models/pc/murcielago.js" } : {};     // a computer loads these instead
+const TRIM = PC ? { p1gtr: { near: [0.045, 0.2], far: [0.014, 0.13] }, gt3rs: { near: [-0.02, 0], far: [0, 0] }, amggt: { near: [-0.02, 0], far: [0, 0] }, one1: { near: [-0.02, 0], far: [0, 0] }, murcielago: { near: [-0.02, 0], far: [0, 0] } } : {};     // and their cockpits, to meet the measured body: each door top [this much lower, reaching this much further forward] so no road shows at the corners
+// a car that only the PC version has (js/pc/cars.js): call before loadModels()
+export function addCar({ spec: { id }, record, model, trim, cabin }) { RECORDS[id] = record; MODELS[id] = model; TRIM[id] = trim; CABINS[id] = cabin; }
 // if it can't be had, the car built from the garage engine stands in
 async function loadPacked(id) {
   if (typeof DecompressionStream !== "function") return;
   try {
-    const { CAR, DATA } = await import(MODELS[id]);
+    const { CAR, DATA } = await import(DETAILED[id] || MODELS[id]);
     const s = atob(DATA), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
     const buf = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), pad = n => n + (-n & 3);
     const list = CAR.parts.map(q => {
@@ -34,12 +39,14 @@ async function loadPacked(id) {
   } catch (e) { console.warn("car model", id, e.message); }
 }
 
-export async function loadModels() {
+const asked = {}, done = new Set();
+export const hasModels = ids => ids.every(id => done.has(id));       // loaded, or tried and left to the garage engine
+export async function loadModels(ids = Object.keys(MODELS)) {
   const need = [["CAR_SPECS", "specs.js"], ["Car3D", "car3d.js"]];
   for (const [name, file] of need) if (!window[name]) await new Promise((ok, no) => {
     const s = document.createElement("script"); s.src = new URL("../garage/" + file, import.meta.url).href; s.onload = ok; s.onerror = no; document.head.appendChild(s);
   });
-  await Promise.all(Object.keys(MODELS).map(loadPacked));
+  await Promise.all(ids.map(id => asked[id] ||= loadPacked(id).then(() => { done.add(id); })));
 }
 
 /* ── merged geometry ── */
@@ -57,7 +64,7 @@ Merge.prototype.add = function (g, color, surf, opt = {}) {
       this.p.push(P.getX(v) * flip - (hub ? hub.cx || 0 : 0), P.getY(v) - (hub ? hub.cy || 0 : 0), P.getZ(v) * flip * zs - (hub ? hub.cz || 0 : 0));
       this.n.push(N.getX(v) * flip, N.getY(v), N.getZ(v) * flip);
       this.c.push(color.r, color.g, color.b); this.s.push(...surf);
-      if (opt.ao) this.a.push(opt.ao[v], opt.carbon ? 255 : 0, opt.flake ? 255 : 0, 0);
+      if (opt.ao) this.a.push(opt.ao[v], opt.carbon ? 255 : 0, opt.flake ? 255 : 0, opt.mesh ? 255 : 0);
       if (hub) { this.extra.aHub.push(hub.x, hub.y, hub.z); this.extra.aRot.push(opt.spin ? 1 : 0, hub.front ? 1 : 0); }
     }
     this.i.push(at);
@@ -116,14 +123,14 @@ function piece(q, side) {
 }
 function sculpted(model, lod) {
   const hi = lod === "hi", head = model.head, hubs = head.hubs;
-  const paint = new Merge(), body = new Merge(), wheels = new Merge(true), cover = new Merge();
+  const paint = new Merge(), body = new Merge(), wheels = new Merge(true), cover = new Merge(), clear = new Merge();
   for (const q of model.list) {
     if (q.lod !== lod || q.slot === "cover" && !hi) continue;                 // rivals do without the clear covers: one draw call less
     const m = head.mats[q.slot], color = new THREE.Color(m.c).convertSRGBToLinear(), surf = surfOf(q.slot, { roughness: m.r, metalness: m.m });
     if (q.slot !== "glass") surf[0] = m.r;
-    const opt = { ao: q.ao, carbon: m.carbon, flake: m.flake };
+    const opt = { ao: q.ao, carbon: m.carbon, flake: m.flake, mesh: m.mesh };
     if (q.at === "body") {
-      const into = q.slot === "cover" ? cover : hi && m.paint ? paint : body;
+      const into = q.slot === "cover" ? cover : q.slot === "window" ? clear : hi && m.paint ? paint : body;
       for (const side of q.sym ? [1, -1] : [1]) into.add(piece(q, side), color, surf, opt);
     } else {
       const h = q.at === "wf" ? hubs.f : hubs.r;
@@ -131,7 +138,7 @@ function sculpted(model, lod) {
     }
   }
   const glass = cover.geometry();
-  return { paint: paint.geometry(), body: body.geometry(), wheels: wheels.geometry(), glow: halos(head.glow), cover: glass ? [glass] : [], foot: head.foot, L: head.L, W: head.W, wsX: head.wsX, packed: true };
+  return { paint: paint.geometry(), body: body.geometry(), wheels: wheels.geometry(), glow: halos(head.glow), cover: glass ? [glass] : [], window: clear.geometry(), foot: head.foot, L: head.L, W: head.W, wsX: head.wsX, packed: true };
 }
 
 /* ── one car's geometry, shared by every copy of it ── */
@@ -190,7 +197,13 @@ const WEAVE = `float ggTone = 1.0;
     diffuseColor.rgb *= 1.0 + 0.16 * h.x * fade;
     normal = normalize(normal + h * 0.07 * fade);
   }
-}
+${PC ? `  if (vAo.w > 0.5) {                                                          // honeycomb mesh, 11 mm cells
+    vec3 an = abs(vTexN); vec2 q = (an.y >= an.x && an.y >= an.z ? vTexP.xz : an.z >= an.x ? vTexP.xy : vTexP.zy) / 0.011;
+    vec2 k = vec2(1.0, 1.7320508), a = mod(q, k) - 0.5 * k, b = mod(q - 0.5 * k, k) - 0.5 * k, c = abs(dot(a, a) < dot(b, b) ? a : b);
+    float rib = smoothstep(0.36, 0.42, max(c.x, dot(c, vec2(0.5, 0.8660254)))), fade = 1.0 - smoothstep(0.25, 0.8, px / 0.011);
+    diffuseColor.rgb *= mix(1.6, mix(0.12, 5.0, rib), fade); roughnessFactor = mix(roughnessFactor, mix(1.0, 0.4, rib), fade);
+  }
+` : ""}}
 `;
 const SHADE = `{
   float so = mix(1.0, vAo.x, 0.85), d = mix(1.0, vAo.x, 0.25);
@@ -286,7 +299,7 @@ Soup.prototype.geometry = function () {
 function createCabin(id, tilt, pivot, envMap, shape) {
   const o = CABINS[id], eye = carById(id).phys.eye, lin = h => { const c = new THREE.Color(h).convertSRGBToLinear(); return [c.r, c.g, c.b]; }, grey = v => [v, v, v * 1.06], bell = t => Math.exp(-t * t);
   // the higher the front wings stand over the bonnet, the lower the car has to sit to keep the road in view
-  const drop = o.drop, low = Math.max(drop, shape.wingY - shape.cutY + (o.gap || 0.25)), reach = o.reach, foot = shape.foot, [ex, ey, ez] = eye;
+  const drop = o.drop, low = Math.max(drop, shape.wingY - shape.cutY + (o.gap || 0.25)), reach = o.reach, foot = shape.foot, [ex, ey, ez] = eye, trim = TRIM[id] || { near: [0, 0], far: [0, 0] };
   const root = new THREE.Group(), cluster = new THREE.Group(), fixed = new THREE.Group(); root.name = "cockpit"; root.add(cluster); tilt.add(root, fixed);
   const own = [], mesh = (parent, geo, mat, name) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.frustumCulled = false; parent.add(m); own.push(m); return m; };
   const tex = cabinTexture(o.weave), std = rough => new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: rough, metalness: 0, envMap, envMapIntensity: 0.35, side: THREE.DoubleSide });
@@ -304,7 +317,7 @@ function createCabin(id, tilt, pivot, envMap, shape) {
   // thin accent line just under the crest
   const lip = lin(o.lip); s.grid(56, 1, (u, v) => { const p = top(u, 0.578 + v * 0.018), k = 0.0025; return [p[0] - k, p[1] + k, p[2]]; }, () => lip.map(q => q * 0.75));
   // door tops, running back past the driver
-  for (const e of [1, -1]) s.grid(10, 6, (u, v) => { const a = -Math.PI / 2 + v * Math.PI, x = ex + reach + 0.05 - u * 1.3; return [x, ey - drop - 0.045 + 0.06 * Math.cos(a) - (v > 0.85 || v < 0.15 ? 0.3 : 0) - 0.01 * u - 0.05 * Math.max(0, 1 - u * 8), e * (foot + 0.07 + 0.12 * Math.sin(a))]; }, (u, v) => grey(o.dash * (0.7 + v)));
+  for (const e of [1, -1]) s.grid(10, 6, (u, v) => { const a = -Math.PI / 2 + v * Math.PI, [down, on] = e * ez > 0 ? trim.near : trim.far, x = ex + reach + 0.05 + on - u * (1.3 + on); return [x, ey - drop - 0.045 - down + 0.06 * Math.cos(a) - (v > 0.85 || v < 0.15 ? 0.3 : 0) - 0.01 * u - 0.05 * Math.max(0, 1 - u * 8), e * (foot + 0.07 + 0.12 * Math.sin(a))]; }, (u, v) => grey(o.dash * (0.7 + v)));
   // the screen stands in a small black housing
   const gx = ex + reach - 0.292, gy = ey - drop - 0.050 + o.hood * 0.6;
   mesh(root, s.geometry(), std(o.weave ? 0.42 : 0.86), "dash");
@@ -388,6 +401,7 @@ export function createCarModel(id, { lod = "hi", env } = {}) {
     mesh(body, v.body, std(false), "body");
     mesh(group, v.wheels, std(true), "wheels");
     for (const geo of v.cover) mesh(body, geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(0xdce8f0).convertSRGBToLinear(), envMap, roughness: 0.05, transparent: true, opacity: 0.16, depthWrite: false }), "cover");
+    if (v.window) mesh(body, v.window, new THREE.MeshStandardMaterial({ color: new THREE.Color(0x0a1116).convertSRGBToLinear(), envMap, roughness: 0.04, envMapIntensity: 1.1, transparent: true, opacity: 0.42, depthWrite: false }), "window");      // PC models only
     if (hi && v.glow) { const g = mesh(body, v.glow, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), "glow"); g.visible = false; }
     const sh = groundShadow(v.L, v.W);
         group.add(sh); owned.push(sh);
@@ -415,7 +429,7 @@ export function createCarModel(id, { lod = "hi", env } = {}) {
     driver = !!on;
     if (driver) seat(); else { body.position.set(0, -PIVOT, 0); u.uCut.value.x = 0; }
     if (cabin) cabin.show(driver);
-    for (const m of owned) if (m.name === "cover" || m.name === "wheels") m.visible = !driver;
+    for (const m of owned) if (m.name === "cover" || m.name === "window" || m.name === "wheels") m.visible = !driver;
     if (glowing) glowing.visible = false;
   }
   function dispose() { clear(); if (cabin) cabin.dispose(); cabin = null; }
@@ -452,9 +466,12 @@ export function createShowroom() {
   scene.add(key, rim);
 
   const holder = new THREE.Group(); scene.add(holder);
-  let model = null, current = null, yaw = -0.62, lastAspect = 0;
+  let model = null, current = null, wanted = null, yaw = -0.62, lastAspect = 0;
   function setCar(id) {
-    if (id === current || !RECORDS[id]) return;
+    if (!RECORDS[id]) return;
+    wanted = id; holder.visible = hasModels([id]);
+    if (!holder.visible) { loadModels([id]).then(() => { if (wanted === id) setCar(id); }); return; }       // an empty stand for a moment
+    if (id === current) return;
     if (model) { holder.remove(model.group); model.dispose(); }
     current = id; model = createCarModel(id, { lod: "hi", env: null }); holder.add(model.group); lastAspect = 0;
   }
