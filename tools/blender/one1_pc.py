@@ -175,7 +175,7 @@ def bodywork():
     band(b, lambda P: P[:, 1] - np.interp(P[:, 2], [.866, .88, .91, .95, .985], [.640, .634, .617, .595, .568]), .0022, "dark", lambda P: (P[:, 0] > 1.50) & (P[:, 0] < 1.72) & (P[:, 2] > .864) & (P[:, 1] > .55), .02, lines)
     band(b, lambda P: P[:, 2] - np.interp(P[:, 1], [.347, .369, .393, .406, .420, .433, .444], [.443, .445, .4535, .459, .469, .477, .489]), .0022, "dark", lambda P: (P[:, 0] > 2.03) & (abs(P[:, 2] - .465) < .04) & (P[:, 1] < .447) & (P[:, 1] > .350), .02, lines)
     band(b, lambda P: P[:, 1] - np.where(P[:, 0] < -1.85, BANDB(P[:, 2]), .449) + .004, .003, "dark", lambda P: P[:, 0] < -1.69, .035, lines)
-    c = b.mid(); b.drop((c[:, 0] > -.55) & (c[:, 0] < SCREEN(c[:, 2]) - .07) & (c[:, 2] < SIDEB(c[:, 0]) - .05) & (c[:, 1] > .55) & (c[:, 1] < .9))      # open under the glass
+    h = b.cut(lambda P: np.maximum.reduce([-.55 - P[:, 0], P[:, 0] - SCREEN(P[:, 2]) + .035, P[:, 2] - SIDEB(P[:, 0]) + .035, .55 - P[:, 1], P[:, 1] - .9]), "x", size=.03); b.drop(h)      # open under the glass
     return b.clean(), cover, clean
 DEEP = curve([(-.70, .15), (-.45, .13), (-.1, .085), (.20, .045), (.42, .018), (.52, .004)])
 SCREEN = curve([(z, x) for x, _, z in FEET]); SIDEB = curve([(p[0], p[2]) for p in BELT[1:]] + [(.64, .75), (.77, .71), (.9, .665)])      # foot of the windscreen and of the side glass
@@ -207,7 +207,7 @@ def cabin(top):
     m.add(facing(grid([[(1.28, .17, z), (.5, .17, z), (-.44, .17, z)] for z in (0, .3, .60)], "dark"), (.4, 2, 0))); m.add(facing(grid([[(-.36 - .06 * t, .17 + (1.055 - .10 * (z / .5) ** 4 - .17) * t, z) for t in (0, .5, 1)] for z in (0, .12, .24, .34, .42, .52)], "trim"), (.6, .6, 0)))
     m.add(dash(SCREEN, (0, .08, .16, .24, .32, .40, .48, .55, .61), x=.92, y=.745)); m.add(box((-.10, .17, 0), (.87, .40, .075), "dash")); m.add(box((.835, .59, 0), (.85, .69, .10), "glass"))
     m.add(seat(-.02, -.03, .29)); one = driver(-.02, -.03, -.29)
-    one.add(wiper(top, path((1.325, .02), (1.300, -.10), (1.26, -.20), n=4), path((1.335, .05), (1.22, .02), (1.08, -.02), (.92, -.06), n=4)))
+    one.add(wiper(top, path((1.335, -.012), (1.10, -.016), (.90, -.016), n=4), path((.675, -.004), (.90, -.012), (1.17, -.032), n=4))); one.add(outward(tube([(x, top(x, .01) + .016, -.012) for x in np.linspace(1.335, 1.06, 6)], [.016, .016, .015, .013, .011, .009], "dark", 8)))      # one big wiper, parked upright
     return m, one
 
 # ── parts bolted on ──
@@ -220,7 +220,7 @@ def word(text, place, slot, size, centre=True, shear=0., bold=.02):      # flat 
     P, T = lettering(text, shear, bold, 3); P = P * size; P[:, 0] -= (P[:, 0].min() + P[:, 0].max()) / 2 if centre else P[:, 0].min(); return Mesh([place(u, v) for u, v in P], None, T, slot)
 def name(h):                                                     # "One:1", h high, centred: the figure has a foot, like the real one
     from mathutils.geometry import tessellate_polygon
-    P, T = lettering("One:", 0, .045); P = P / .70 * h; P[:, 0] -= P[:, 0].min(); w = P[:, 0].max() + .10 * h; F = np.array([(0, 0), (.62, 0), (.62, .15), (.42, .15), (.42, 1), (.26, 1), (.22, .90), (.12, .85), (0, .84), (0, .70), (.21, .70), (.21, .15), (0, .15)]) * h; t = np.array(tessellate_polygon([[(a, b, 0) for a, b in F]])); c = (w + F[:, 0].max()) / 2; F = F + [w, 0]
+    P, T = lettering("One:", 0, .036); P = P / .70 * h; P[:, 0] -= P[:, 0].min(); w = P[:, 0].max() + .10 * h; F = np.array([(0, 0), (.62, 0), (.62, .15), (.42, .15), (.42, 1), (.26, 1), (.22, .90), (.12, .85), (0, .84), (0, .70), (.21, .70), (.21, .15), (0, .15)]) * h; t = np.array(tessellate_polygon([[(a, b, 0) for a, b in F]])); c = (w + F[:, 0].max()) / 2; F = F + [w, 0]
     return [(lambda place, slot, P=P, T=T: Mesh([place(u - c, v) for u, v in P], None, T, slot), "white"), (lambda place, slot, P=F, T=t: Mesh([place(u - c, v) for u, v in P], None, T, slot), "orange")]
 def toward(m, d): return m if (m.N @ np.array(d, float)).sum() > 0 else Mesh(m.P, -m.N, m.T[:, ::-1], m.S)
 
@@ -252,10 +252,10 @@ def extras(clean, roof):
     for x, y in ((-1.956, 1.008), (-1.927, 1.000)): fine.add(outward(tube([(x, y, .908), (x, y, .915)], [.0065, .005], "nut", 10)))
     # the two long arms that carry it, with a pale top edge; their tails belong to the wing
     ease = lambda t: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, t)))
-    edge = [(x, max(top(x, float(ARMZ(x)) - .012) + .0015 + .004 * ease((-.34 - x) / .3), float(ARMTOP(x)) if x < -.6 else 0)) for x in np.linspace(-.325, -1.95, 28)] + [tuple(p) for p in path((-1.972, .981), (-2.015, .990), (-2.065, .995), (-2.12, .990), (-2.165, .977), (-2.198, .960), n=3)]
+    edge = [(x, max(top(x, float(ARMZ(x)) - .012) + .0025 + .004 * ease((-.34 - x) / .2), float(ARMTOP(x)) if x < -.6 else 0)) for x in np.linspace(-.325, -1.95, 28)] + [tuple(p) for p in path((-1.972, .981), (-2.015, .990), (-2.065, .995), (-2.12, .990), (-2.165, .977), (-2.198, .960), n=3)]
     low = [(-2.190, .955), (-2.13, .935), (-1.95, .885), (-1.80, .885), (-1.715, .866), (-1.663, .840), (-1.607, .815), (-1.52, .74), (-1.20, .74), (-.95, .82), (-.70, .92), (-.45, 1.02), (-.33, 1.045)]
-    m.add(outward(prism(edge + low, lambda u, v, w: (u, v, float(ARMZ(u)) - .022 + w), "carbon", .022)))
-    rows = [[(x, y + dy, float(ARMZ(x)) + dz) for dz, dy in ((-.0245, -.010), (-.0245, .0025), (.0022, .0025), (.0022, -.004))] for x, y in edge]; m.add(toward(flat(grid(rows, "inner")), (0, 1, 0)))
+    m.add(outward(prism([(a, b - .005) for a, b in edge] + low, lambda u, v, w: (u, v, float(ARMZ(u)) - .022 + w), "carbon", .022)))
+    rows = [[(x, y + dy, float(ARMZ(x)) + dz) for dz, dy in ((-.0245, -.010), (-.0245, .0025), (.0022, .0025), (.0022, -.006))] for x, y in edge]; m.add(toward(flat(grid(rows, "inner")), (0, 1, 0)))
     for d in (.0012, -.0232): m.add(toward(grid([[(x + a, y, float(ARMZ(x)) + d) for a in (0, .004)] for x, y in path((-1.957, .980), (-1.985, .965), (-2.003, .940), (-2.010, .915), n=3)], "inner"), (0, 0, d)))      # gap before the moving tail
     z = lambda x: float(ARMZ(x)) + .001; sh = path((-1.372, .945), (-1.399, .951), (-1.426, .945), (-1.424, .915), (-1.399, .886), (-1.374, .915), (-1.372, .945), n=3)[:-1]; m.add(outward(prism(sh, lambda u, v, w: (u, v, z(u) + w), "nut", .004)))
     for x, y in ((-1.935, .964), (-1.915, .953)): m.add(outward(tube([(x, y, z(x) - .030), (x, y, z(x) + .006)],   .0065, "nut", 12)))
@@ -334,6 +334,9 @@ def extras(clean, roof):
     o = path((.46, .206), (.42, .197), (.25, .198), (0, .201), (-.20, .205), (-.42, .213), (-.52, .226), (-.554, .248), (-.592, .287), (-.629, .336), (-.661, .382), (-.685, .420), n=3); d = unit(np.gradient(o, axis=0)); nn = np.c_[d[:, 1], -d[:, 0]]; nn *= np.where(nn[:, 1:] + .8 * (nn[:, :1]) > 0, 1, -1)
     rows = [[(x + a * t, y + b * t, out(x, y) - .001 - q) for t, q in ((-.002, 0), (.006, .008), (.012, .026), (.016, .034))] for (x, y), (a, b) in zip(o, nn)]; m.add(toward(grid(rows, "orange"), (0, 1, .6)))
     ledge = path((.36, .222), (.10, .236), (-.20, .250), (-.42, .262), (-.55, .285), n=3); m.add(up(grid([[(x, y - .012, out(x, y) - .030), (x, y, out(x, y) - .040), (x, y + .012, out(x, y) - .03 - float(DEEP(x)))] for x, y in ledge], "dark")))
+    own = finder(clean); under = lambda x, z: own((x, 3, max(z, .002)), (0, -1, 0))[1] - (.0035 if sdf(VENTF, np.array([x]), np.array([z]))[0] > .004 else .033)      # driver's view: the game cuts the body off at the windscreen; dark sheets close the gap to its dashboard
+    one.add(toward(grid([[(1.407, under(1.407, abs(z)), z), (1.407, .660, z)] for z in np.linspace(-.752, .752, 33)], "dark"), (-1, 0, 0)))
+    for d in (1, -1): one.add(toward(grid([[(x, under(x, .752), .752 * d), (x, .600 if x < .9 else .660, .752 * d)] for x in np.linspace(.86, 1.407, 15)], "dark"), (0, 0, -d)))
     inside, his = cabin(top); fine.add(inside); one.add(his)
     m.P[:, 2] = np.maximum(m.P[:, 2], 0); return m, fine, one
 
@@ -364,4 +367,4 @@ MATS = {**PC_MATS, "paint": dict(c="#8E949B", r=.34, m=.62, paint=1, flake=1), "
 if __name__ == "__main__":
     glow = [[x + MOVE - .02, y, s * z, .11, .08] for x, y, z in ((-1.93, .69, .60), (-1.91, .69, .72)) for s in (1, -1)]
     build("pc/one1", "Koenigsegg One:1 for the PC version", dict(L=L, W=W, foot=.70, wsX=1.38 + MOVE, glow=glow, mats=MATS), bodywork, canopy, extras, wheel,
-        front=FRONT, rear=REAR, hi=(22300, 4400), lo=(6400, 1100, 2600), crease=1.7, move=MOVE, clear=True)
+        front=FRONT, rear=REAR, hi=(21900, 4400), lo=(6400, 1100, 2600), crease=1.7, move=MOVE, clear=True)
