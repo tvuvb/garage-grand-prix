@@ -308,26 +308,27 @@ def view(parts, path):                                             # plain JSON 
     import json; json.dump(out, open(path, "w"))
 
 # ── from the recipe's shapes to the game's file ──
-def build(name, title, head, bodywork, canopy, extras, wheel, front, rear, hi, lo, crease=1, move=0, clear=False):
+def build(name, title, head, bodywork, canopy, extras, wheel, front, rear, hi, lo, crease=1, move=0, clear=False, far=None, lone=None):
     """front, rear: hub x, hub y, hub z, tyre width. hi: triangles for the right half of the body and the canopy. lo: the same and the parts.
     move: slides the finished car along x. crease: above 1 darkens the shade on the paint, so that white cars show their folds.
     clear: the slot "window" is see-through on the player's car (plain glass on the others), and light falls through it onto the cabin.
+    far() -> parts for the light model only (the right half); lone() -> the same, not mirrored
     bodywork() -> body, lamp covers, smooth skin; canopy() -> canopy, smooth skin; extras(skins) -> parts, parts for the player's car only, unmirrored parts"""
     import multiprocessing, sys, carpack
     from pathlib import Path
-    b, cover, clean = bodywork(); c, roof = canopy(); ex, fine, one = extras(clean, roof); print("raw", len(b.T), len(c.T), len(ex.T), len(one.T))
+    b, cover, clean = bodywork(); c, roof = canopy(); ex, fine, one = extras(clean, roof); xtra = far() if far else Mesh(); alone = lone() if lone else Mesh(); print("raw", len(b.T), len(c.T), len(ex.T), len(one.T))
     if move:                                                       # slide the finished car along x, wheels too
-        for q in (b, cover, c, ex, fine, one): q.P = q.P + [move, 0, 0]
+        for q in (b, cover, c, ex, fine, one) + ((xtra,) if far else ()) + ((alone,) if lone else ()): q.P = q.P + [move, 0, 0]
         front, rear = (front[0] + move, *front[1:]), (rear[0] + move, *rear[1:])
     hubs = dict(f=list(front[:3]), r=list(rear[:3])); global _make
     def _make(lod):
-        full = lod == "hi"; c.S[c.S == "window"] = "window" if full else "glass"; B, C, X = (simplify(b, hi[0], line=6), simplify(c, hi[1]), Mesh().add(ex).add(fine)) if full else (simplify(b, lo[0], .06, 1.2, .3), simplify(c, lo[1], .06, 1.2, .3), simplify(ex, lo[2], .08, 1.9, -.2)); out = []
+        full = lod == "hi"; c.S[c.S == "window"] = "window" if full else "glass"; b.S[b.S == "window"] = "window" if full else "glass"; B, C, X = (simplify(b, hi[0], line=6), simplify(c, hi[1]), Mesh().add(ex).add(fine)) if full else (simplify(b, lo[0], .06, 1.2, .3), simplify(c, lo[1], .06, 1.2, .3), simplify(ex, lo[2], .08, 1.9, -.2).add(xtra)); out = []
         wf, wr = wheel(front[1], front[3], full), wheel(rear[1], rear[3], full); wh = [shift(wf, *hubs["f"]), shift(wr, *hubs["r"])]
-        body = Mesh().add(B).add(C).add(X); solid = [body, flipz(body)] + wh + [flipz(q) for q in wh]; cast = [Mesh(q.P, q.N, q.T[q.S != "window"], q.S[q.S != "window"]) for q in solid] if clear else solid; ao = shade([body, one] + wh, cast + ([one] if clear and full else []))
+        body = Mesh().add(B).add(C).add(X); solid = [body, flipz(body)] + wh + [flipz(q) for q in wh]; cast = [Mesh(q.P, q.N, q.T[q.S != "window"], q.S[q.S != "window"]) for q in solid] if clear else solid; solo = one if full or not lone else alone; ao = shade([body, solo] + wh, cast + ([one] if clear and full else []))
         seen = np.array([ao[0][t].max() > .02 for t in body.T]); k = np.flatnonzero(~seen); T = body.T[k]
         if len(k) and crease > 1: seen[k] = shade([Mesh(body.P[T].mean(1), body.N[T].sum(1), [])], cast)[0] > .10                       # corners in the dark, but a middle that shows (white cars only: the others stay as they were)
         body = Mesh(body.P, body.N, body.T[seen], body.S[seen])   # what nobody can see is left out
-        for at, sym, m, a in [("body", 1, body, ao[0]), ("wf", 0, wf, ao[2]), ("wr", 0, wr, ao[3])] + ([("body", 0, one, ao[1]), ("body", 1, cover, np.ones(len(cover.P)))] if full else []):
+        for at, sym, m, a in [("body", 1, body, ao[0]), ("wf", 0, wf, ao[2]), ("wr", 0, wr, ao[3])] + ([("body", 0, one, ao[1]), ("body", 1, cover, np.ones(len(cover.P)))] if full else [("body", 0, alone, ao[1])] if lone else []):
             for s in sorted(set(m.S)): u, inv = np.unique(m.T[m.S == s], return_inverse=True); out.append(dict(lod=lod, at=at, slot=s, sym=sym, pos=np.maximum(m.P[u], [-9, -9, 0 if sym else -9]), nor=m.N[u], ao=a[u] * 0 + 1 if s in ("tail", "tail2", "lamp", "white") else a[u] ** crease if s == "paint" else a[u] ** .3 if s == "inner" or clear and s in ("disc", "bell", "housing") else a[u] ** .6 if clear and s in ("trim", "dash", "seat", "cage", "suit") else a[u], tri=inv.reshape(-1, 3)))
         print(lod, "body", 2 * len(B.T), "canopy", 2 * len(C.T), "parts", 2 * len(X.T), "wheel", len(wf.T), "seen", 2 * len(body.T), flush=True)
         if "--view" in sys.argv: view([(body, 0), (one, 1), (cover, 0), (wh[0], 0), (wh[1], 0)], sys.argv[sys.argv.index("--view") + 1] + ("" if full else ".lo"))
