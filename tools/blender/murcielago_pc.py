@@ -226,6 +226,7 @@ GC = [(-.915, 1.022, .386), (-1.207, .978, .388), (-1.500, .932, .390)]
 GD = [(-.825, 1.031, .219), (-1.071, .977, .203), (-1.330, .929, .195)]
 GF = [(-.745, 1.034, .150), (-.955, .984, .133), (-1.200, .932, .122)]
 GR = [(-.940, 1.018, .145), (-1.188, .966, .134), (-1.505, .924, .110)]
+PANES = []                                      # the panes over the engine, clear on the player's car only
 def engine():
     m, up = Mesh(), (-1.2, 6, 0); seam = [(-.596, 1.085, 0), (-.596, 1.084, .16), (-.590, 1.078, .384)]; lead = [(-.680, 1.070, 0), (-.690, 1.068, .175)]
     top = [[seam[0], seam[1], seam[2], GB[0], GA[0], lead[1], lead[0]]] + [[GD[i], GC[i], GB[i + 1], GA[i + 1], GR[i]] for i in (0, 1)] + [[GD[2], GC[2], (-1.612, .920, .398), (-1.612, .919, 0), (-1.505, .924, 0), GR[2]]]
@@ -235,7 +236,7 @@ def engine():
         m.add(sheet([(r[0], r[1], 0), r, GF[i], (GF[i][0], GF[i][1], 0)], "dark", (-3, 1, 0)))
         a, b, c, d = map(np.array, (GA[i], GB[i], GC[i], GD[i])); deep = np.array([.09, -.012, 0]); m.add(sheet([a + deep, b + deep, c + deep, d + deep], "dark", (-3, 1.2, .3))); m.add(sheet([b, b + deep, c + deep, c], "dark", (-1, 1, 0))); m.add(sheet([a, d, d + deep, a + deep], "dark", (-1, 1, .8))); m.add(sheet([d, c, c + deep, d + deep], "deck", (0, 5, .3)))
         h = [(GF[i][0], GF[i][1], 0), GF[i], GD[i], GR[i], (GR[i][0], GR[i][1], 0)]; h = [np.array(p) - [0, .003, 0] for p in h]; mid = np.array([(h[0][0] + h[-1][0]) / 2, h[2][1], 0]); inn = [mid + (p - mid) * [.86, 1, .84] for p in h]
-        m.add(facing(grid([[p, q] for p, q in zip(h, inn)], "black"), up)); m.add(sheet(inn, "window", up))
+        m.add(facing(grid([[p, q] for p, q in zip(h, inn)], "black"), up)); PANES.append(sheet(inn, "window", up))
     m.add(facing(grid([[(x, float(CY[2](x)) + .004, float(CZ[2](x)) + .003), (x, .80, float(CZ[2](x)) + .003)] for x in np.linspace(-.60, -1.62, 10)], "black"), (-1.1, .9, 0)))      # walls and floor of the engine bay
     m.add(facing(grid([[(x, .80 - .06 * (x < -1.1), z) for z in (0, .2, .40)] for x in (-.60, -1.0, -1.62)], "dark"), up)); m.add(facing(grid([[(-.60, y, z) for y in (.78, 1.075)] for z in (0, .40)], "dark"), (-3, 1, 0)))
     m.add(outward(tube(path((-.82, .885, .075), (-1.1, .86, .080), (-1.40, .82, .085)), .055, "housing", 10))); m.add(box((-1.36, .80, 0), (-.80, .87, .035), "steel2"))      # intake pipes of the twelve
@@ -249,6 +250,7 @@ WING = [XY((0, -1.985), (.46, -1.985), (.52, -1.970), (.58, -1.945), (.64, -1.92
 def extras(clean, roof):
     ray = finder(clean, roof); top = lambda x, z: ray((x, 3, max(z, .002)), (0, -1, 0))[1]; wall = lambda x, y: ray((x, y, 3), (0, 0, -1))[2]; m, fine, one = Mesh(), Mesh(), Mesh()
     m.add(cabin(top)); one.add(driver(DX, DY, -.335)); m.add(engine())
+    for q in PANES: fine.add(q)
     # shoulder scoops: under the raised panel a black mouth that looks forwards, closed at the side
     lid = LID[0]; m.add(simplify(Mesh(lid.P - lid.N * .012, -lid.N, lid.T[:, ::-1], "black"), 260))
     E = lid.rim(np.ones(len(lid.T), bool)); a, bb = lid.P[[e[0] for e in E]], lid.P[[e[1] for e in E]]; k = len(E); q_ = np.arange(k); d = np.array([0, -.012, 0]); rim__ = Mesh(np.vstack([a, bb, a + d, bb + d]), None, np.vstack([np.c_[q_, q_ + k, q_ + 2 * k], np.c_[q_ + k, q_ + 3 * k, q_ + 2 * k]]), "paint"); keep = (a[:, 2] > HINGE + .004) | (bb[:, 2] > HINGE + .004); m.add(rim__.take(np.r_[keep, keep]))      # its thin edge
@@ -289,7 +291,7 @@ def extras(clean, roof):
     # mirrors on long arms
     rows = []
     for z, back_x, front_x, y0, y1 in ((.795, .930, 1.045, .746, .775), (.835, .860, 1.010, .752, .800), (.870, .745, .965, .756, .838), (.895, .708, .935, .756, .854), (.950, .672, .880, .761, .866), (1.010, .636, .820, .768, .868), (1.065, .604, .755, .774, .863), (1.100, .588, .690, .780, .855)): rows.append([(back_x + (front_x - back_x) * u, y0 + (y1 - y0) * v, z) for u, v in ((0, .07), (0, .94), (.10, 1), (.55, .96), (.90, .72), (1, .60), (1, .10), (.90, -.13), (.45, -.06), (.08, 0))])
-    m.add(flat(outward(grid(rows, "mirror", closed=True, caps=True)), 32)); m.add(facing(grid([[(r[0][0] - .002, r[0][1] + .006, r[0][2]), (r[1][0] - .002, r[1][1] - .007, r[1][2])] for r in rows[2:7]], "steel"), (-3, .8, 1)))
+    m.add(flat(outward(grid(rows, "mirror", closed=True, caps=True)), 32)); m.add(facing(grid([[(r[0][0] - .002, r[0][1] + .006, r[0][2]), (r[1][0] - .002, r[1][1] - .007, r[1][2])] for r in rows[2:6] + [(np.array(rows[5]) * .36 + np.array(rows[6]) * .64).tolist()]], "steel"), (-3, .8, 1)))
     # wing
     rows = []
     for z in (0, .15, .30, .40, .46, .52, .58, .65, .71, .77, .82, .85, .875, .893, .905):
