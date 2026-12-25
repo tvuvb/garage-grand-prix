@@ -315,10 +315,14 @@ def extras(clean, roof):
     for z in np.linspace(.590, .790, 12): m.add(outward(box((tail(.67, z) + .012, .668, z), (tail(.70, z) + .034, .700, z + .005), "black")))
     m.add(outward(tube([tl(.706, z, .010) for z in np.linspace(.590, .795, 7)], .0060, "steel2", 8)))
     # orange outline of the grille stands proud; number plate with the name; orange lettering above it
-    m.add(tube([(tail(y, z) - .002, y, z) for z, y in outline(GRILLE, .992, (0, .560))[:len(GRILLE) // 2 + 1] * [1, 1] if z >= 0], .0065, "orange", 6))
+    dip = lambda z: float(np.clip((.098 - z) / .026, 0, 1)); dip2 = lambda z: dip(z) ** 2 * (3 - 2 * dip(z)); top_ = lambda z: .6465 - .0160 * dip2(z)      # it thins to a line under the lettering
+    o = [q for q in outline(GRILLE, .992, (0, .560))[:len(GRILLE) // 2 + 1] if q[0] >= 0]; o = [(z, .6460) for z in np.r_[0, np.linspace(.068, .102, 8)]] + [q for q in o if q[0] > .11 or q[1] < .56]; k = [dip2(z) if y > .56 else 0 for z, y in o]
+    m.add(tube([(tail(y, z) - .002, y - .0150 * a, z) for (z, y), a in zip(o, k)], [.0065 - .0047 * a for a in k], "orange", 6))
+    one.add(tube([(tail(.6310, abs(z)) - .0030, .6310, z) for z in np.linspace(-.080, .080, 9)], .0018, "orange", 6))
+    m.add(toward(grid([[(tail(y, z) - .0008, y, z) for y in np.linspace(top_(z), .6505, 4)] for z in np.r_[0, .035, np.linspace(.068, .102, 8)]], "carbon"), (-1, 0, 0)))
     PX = lambda y: -1.955 - (.627 - y) * .30; m.add(outward(prism([(-.0, .500), (.134, .500), (.134, .627), (0, .627)], lambda u, v, w: (PX(v) - w, v, u), "carbon", .008)))
     for g, slot in name(.044): one.add(toward(g(lambda p, v: (PX(.545 + v) - .0095, .545 + v, p), slot), (-1, 0, 0)))
-    one.add(toward(word("Koenigsegg", lambda p, q: (tail(.6555 + q, abs(p)) - .003, .6555 + q, p * 1.5), "orange", .0175, bold=.05), (-1, 0, 0)))
+    one.add(toward(word("Koenigsegg", lambda p, q: (tail(.6430 + q, abs(p)) - .003, .6430 + q, p * 1.7), "orange", .0175, bold=.05), (-1, 0, 0)))
     for y, z in ((.512, .122), (.615, .122)): fine.add(outward(tube([(PX(y) - .006, y, z), (PX(y) - .011, y, z)], .004, "nut", 8)))
     # reflectors, exhaust, diffuser
     m.add(outward(grid([[(tail(y, z) + dx, y, z) for y, dx in ((.359, .016), (.360, .002), (.378, .002), (.379, .016))] for z in np.linspace(.678, .806, 5)], "red", closed=True, caps=True)))
@@ -376,4 +380,4 @@ MATS = {**PC_MATS, "paint": dict(c="#8E949B", r=.34, m=.62, paint=1, flake=1), "
 if __name__ == "__main__":
     glow = [[x + MOVE - .02, y, s * z, .11, .08] for x, y, z in ((-1.93, .69, .60), (-1.91, .69, .72)) for s in (1, -1)]
     build("pc/one1", "Koenigsegg One:1 for the PC version", dict(L=L, W=W, foot=.70, wsX=1.38 + MOVE, glow=glow, mats=MATS), bodywork, canopy, extras, wheel,
-        front=FRONT, rear=REAR, hi=(21800, 4400), lo=(6400, 1100, 2600), crease=1.7, move=MOVE, clear=True)
+        front=FRONT, rear=REAR, hi=(21450, 4400), lo=(6400, 1100, 2600), crease=1.7, move=MOVE, clear=True)
