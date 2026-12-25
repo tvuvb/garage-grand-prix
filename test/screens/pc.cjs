@@ -38,7 +38,7 @@ async function open(browser, url, options) {
     const until = t => page.waitForFunction(t => __game.race.time >= t, t, { timeout: 120000 });
     await page.evaluate(() => { wheel.axes[2] = -1; }); await until(2.5);
     const fast = await car(); ok(fast.throttle > 0.95 && fast.speed > 12, `the wheel's throttle pedal pulls the car away (${Math.round(fast.speed * 3.6)} km/h)`);
-    ok(await page.locator(".board li").count() === 5 && await page.locator(".board li.me").count() === 1, "the standings board lists all five cars");
+    ok(await page.locator(".board li").count() === 6 && await page.locator(".board li.me").count() === 1, "the standings board lists all six cars");
     ok(await page.evaluate(() => { const g = document.querySelector("#view").getContext("webgl2"); __game.renderer.setRenderTarget(null); return g.getError() === 0; }), "the picture is drawn without graphics errors");
     fs.mkdirSync(OUT, { recursive: true }); await page.screenshot({ path: path.join(OUT, "pc-chase.png") });
     await page.evaluate(() => __game.setCamera("driver")); await until((await car()).time + 0.3); await page.screenshot({ path: path.join(OUT, "pc-driver.png") });

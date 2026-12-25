@@ -6,10 +6,10 @@ import { createRace } from "./race.js";
 import { createCameraRig } from "./camera.js";
 import { createInput, upgrade } from "./input.js";
 import { createUI } from "./ui.js";
-import { createAudio } from "./audio.js";
+import { createAudio, ENGINES } from "./audio.js";
 import { createScenery } from "./scenery.js";
 import { createEffects } from "./effects.js";
-import { loadModels, createCarModel, createShowroom } from "./carmodel.js";
+import { loadModels, addCar, createCarModel, createShowroom } from "./carmodel.js";
 import { PC } from "./pc/detect.js";
 
 const THREE = window.THREE, STEP = 1 / 120, KEY = "garage-gp";
@@ -24,7 +24,8 @@ for (const c of CARS) if (bests[c.id]) { bests["monza/" + c.id] ??= bests[c.id];
 const bestKey = o => o.trackId + "/" + o.carId;
 const saveBests = () => { try { localStorage.setItem(KEY + "-best", JSON.stringify(bests)); } catch { /* not kept */ } };
 const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-if (!CARS.some(c => c.id === settings.car)) settings.car = CARS[0].id;
+const knownCar = () => { if (!CARS.some(c => c.id === settings.car)) settings.car = CARS[0].id; };
+if (!PC) knownCar();                                                             // a computer first adds its own cars, in boot()
 settings.track = trackData(settings.track).id;
 if (PC && !settings.pc) { settings.pc = 1; if (settings.quality) settings.quality = 2; }      // first visit on a computer
 
@@ -170,6 +171,7 @@ function tick(dt) {
 
 /* ── start ── */
 async function boot() {
+  if (PC) { for (const c of (await import("./pc/cars.js")).MORE) { CARS.push(c.spec); ENGINES[c.spec.id] = c.engine; addCar(c); } knownCar(); }
   ui = createUI(root, { cars: CARS, tracks: TRACKS, settings, on: {
     select: id => { settings.car = id; save(); showroom?.setCar(id); audio.ui("tick"); },
     start: o => { audio.unlock(); startRace(o).catch(failed); }, pause, resume, restart: () => startRace(opts).catch(failed), quit, setting: applySetting,

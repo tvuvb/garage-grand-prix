@@ -49,15 +49,16 @@ const ROOT = path.resolve(__dirname, "../.."), WAV = process.argv.includes("--wa
     return { peak, rms: Math.sqrt(sum / L.length), clipped, jump, centroid: ef / e, loudest: at, above5k: hi / e, nodes: max, wav: btoa(bin) };
   }, [cars, scene]);
 
-  const cars = ["one1", "gt3rs", "amggt", "murcielago", "p1gtr"], rows = [];
+  await page.evaluate(async () => { const { ENGINES } = await import("/js/audio.js"), { MORE } = await import("/js/pc/cars.js"); for (const m of MORE) ENGINES[m.spec.id] = m.engine; });
+  const cars = ["one1", "gt3rs", "amggt", "murcielago", "p1gtr", "p963"], rows = [];
   for (const scene of ["low", "high", "sweep", "pack", "chaos"]) for (const id of scene === "chaos" || scene === "pack" ? ["one1", "gt3rs"] : cars) {
-    const r = await render([id, ...cars.filter(c => c !== id)].slice(0, scene === "chaos" || scene === "pack" ? 5 : 1), scene);
+    const r = await render([id, ...cars.filter(c => c !== id)].slice(0, scene === "chaos" || scene === "pack" ? cars.length : 1), scene);
     if (WAV) { const data = Buffer.from(r.wav, "base64"), h = Buffer.alloc(44); h.write("RIFF"); h.writeUInt32LE(36 + data.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(44100, 24); h.writeUInt32LE(176400, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(data.length, 40); fs.writeFileSync(`${WAV}/${scene}-${id}.wav`, Buffer.concat([h, data])); }
     rows.push({ scene, car: id, peak: +r.peak.toFixed(2), rms: +r.rms.toFixed(3), clipped: r.clipped, maxStep: +r.jump.toFixed(2), centroidHz: Math.round(r.centroid), loudestHz: Math.round(r.loudest), above5kHz: +r.above5k.toFixed(4), nodes: r.nodes });
   }
   console.table(rows);
   const built = await page.evaluate(async () => { const m = await import("/js/audio.js"), t = performance.now(); for (const e of Object.values(m.ENGINES)) for (const rpm of m.REF) m.engineLoop(e, rpm); return performance.now() - t; });
-  console.log(`all ten engine loops built in ${built.toFixed(0)} ms`);
+  console.log(`all twelve engine loops built in ${built.toFixed(0)} ms`);
   for (const r of rows) assert(r.clipped === 0 && r.peak > 0.05 && r.peak <= 1, `level ${r.scene} ${r.car}`);
   assert(rows.every(r => r.nodes <= (r.scene === "chaos" ? 50 : 40)), "node count");  // chaos includes short one-shot sounds assert(!errors.length, errors.join());
   console.log("sound checks passed");

@@ -20,6 +20,8 @@ let outdoorEnv = null;
 const MODELS = { one1: "./models/one1.js", murcielago: "./models/murcielago.js", p1gtr: "./models/p1gtr.js", amggt: "./models/amggt.js", gt3rs: "./models/gt3rs.js" }, packed = {};
 const DETAILED = PC ? { p1gtr: "./models/pc/p1gtr.js", gt3rs: "./models/pc/gt3rs.js", amggt: "./models/pc/amggt.js", one1: "./models/pc/one1.js", murcielago: "./models/pc/murcielago.js" } : {};     // a computer loads these instead
 const TRIM = PC ? { p1gtr: { near: [0.045, 0.2], far: [0.014, 0.13] }, gt3rs: { near: [-0.02, 0], far: [0, 0] }, amggt: { near: [-0.02, 0], far: [0, 0] }, one1: { near: [-0.02, 0], far: [0, 0] }, murcielago: { near: [-0.02, 0], far: [0, 0] } } : {};     // and their cockpits, to meet the measured body: each door top [this much lower, reaching this much further forward] so no road shows at the corners
+// a car that only the PC version has (js/pc/cars.js): call before loadModels()
+export function addCar({ spec: { id }, record, model, trim, cabin }) { RECORDS[id] = record; MODELS[id] = model; TRIM[id] = trim; CABINS[id] = cabin; }
 // if it can't be had, the car built from the garage engine stands in
 async function loadPacked(id) {
   if (typeof DecompressionStream !== "function") return;
