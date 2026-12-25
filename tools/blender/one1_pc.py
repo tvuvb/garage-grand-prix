@@ -262,7 +262,7 @@ def extras(clean, roof):
     edge = [(x, max(top(x, float(ARMZ(x)) - .012) + .0025 + .004 * ease((-.34 - x) / .2), float(ARMTOP(x)) if x < -.6 else 0)) for x in np.linspace(-.325, -1.95, 28)] + [tuple(p) for p in path((-1.972, .981), (-2.015, .990), (-2.065, .995), (-2.12, .990), (-2.165, .977), (-2.198, .960), n=3)]
     low = [(-2.190, .955), (-2.13, .935), (-1.95, .885), (-1.80, .885), (-1.715, .866), (-1.663, .840), (-1.607, .815), (-1.52, .74), (-1.20, .74), (-.95, .82), (-.70, .92), (-.45, 1.02), (-.33, 1.045)]
     m.add(outward(prism([(a, b - .005) for a, b in edge] + low, lambda u, v, w: (u, v, float(ARMZ(u)) - .022 + w), "carbon", .022)))
-    rows = [[(x, y + dy, float(ARMZ(x)) + dz) for dz, dy in ((-.0245, -.010), (-.0245, .0025), (.0022, .0025), (.0022, -.006))] for x, y in edge]; m.add(toward(flat(grid(rows, "inner")), (0, 1, 0)))
+    rows = [[(x, y + dy, float(ARMZ(x)) + dz) for dz, dy in ((-.0245, -.010), (-.0245, .0025), (.0022, .0025), (.0022, -.006))] for x, y in edge]; m.add(toward(flat(grid(rows, "armedge")), (0, 1, 0)))
     for d in (.0012, -.0232): m.add(toward(grid([[(x + a, y, float(ARMZ(x)) + d) for a in (0, .004)] for x, y in path((-1.957, .980), (-1.985, .965), (-2.003, .940), (-2.010, .915), n=3)], "inner"), (0, 0, d)))      # gap before the moving tail
     z = lambda x: float(ARMZ(x)) + .001; sh = path((-1.372, .945), (-1.399, .951), (-1.426, .945), (-1.424, .915), (-1.399, .886), (-1.374, .915), (-1.372, .945), n=3)[:-1]; m.add(outward(prism(sh, lambda u, v, w: (u, v, z(u) + w), "nut", .004)))
     for x, y in ((-1.935, .964), (-1.915, .953)): m.add(outward(tube([(x, y, z(x) - .030), (x, y, z(x) + .006)],   .0065, "nut", 12)))
@@ -380,7 +380,7 @@ def wheel(R, w, hi):                                               # about the h
     if hi: m.add(brake(z, R=.196 if w < .3 else .190, grooves=0)); m.add(caliper(z, rear=False))
     return m
 
-MATS = {**PC_MATS, "paint": dict(c="#8E949B", r=.34, m=.62, paint=1, flake=1), "inner": dict(c="#8E949B", r=.34, m=.62, paint=1, flake=1), "gloss": dict(c="#0f1012", r=.20, m=.05, carbon=1), "mirror": dict(c="#17181b", r=.28, m=.05, carbon=1), "orange": dict(c="#F2690D", r=.4, m=0), "rim": dict(c="#26282c", r=.34, m=.35, carbon=1), "caliper": dict(c="#F2690D", r=.35, m=.1), "disc": dict(c="#4b4e53", r=.34, m=.35), "housing": dict(c="#41454b", r=.34, m=.5), "marker": dict(c="#a5a29b", r=.2, m=.2), "silver": dict(c="#c3c6c9", r=.30, m=.75), "red": dict(c="#9a1218", r=.3, m=0), "tail": dict(c="#6f070d", r=.2, m=.1), "tail2": dict(c="#f0202a", r=.2, m=0)}
+MATS = {**PC_MATS, "paint": dict(c="#8E949B", r=.34, m=.62, paint=1, flake=1), "inner": dict(c="#8E949B", r=.34, m=.62, paint=1, flake=1), "gloss": dict(c="#0f1012", r=.20, m=.05, carbon=1), "mirror": dict(c="#17181b", r=.28, m=.05, carbon=1), "orange": dict(c="#F2690D", r=.4, m=0), "rim": dict(c="#26282c", r=.34, m=.35, carbon=1), "caliper": dict(c="#F2690D", r=.35, m=.1), "disc": dict(c="#4b4e53", r=.34, m=.35), "housing": dict(c="#1b1d20", r=.34, m=.25), "armedge": dict(c="#7d8288", r=.55, m=.35), "marker": dict(c="#a5a29b", r=.2, m=.2), "silver": dict(c="#c3c6c9", r=.30, m=.75), "red": dict(c="#9a1218", r=.3, m=0), "tail": dict(c="#6f070d", r=.2, m=.1), "tail2": dict(c="#f0202a", r=.2, m=0)}
 
 if __name__ == "__main__":
     glow = [[x + MOVE - .02, y, s * z, .11, .08] for x, y, z in ((-1.93, .69, .60), (-1.91, .69, .72)) for s in (1, -1)]
