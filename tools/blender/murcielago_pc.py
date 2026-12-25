@@ -252,7 +252,7 @@ def extras(clean, roof):
     # shoulder scoops: under the raised panel a black mouth that looks forwards, closed at the side
     lid = LID[0]; m.add(simplify(Mesh(lid.P - lid.N * .012, -lid.N, lid.T[:, ::-1], "black"), 260))
     E = lid.rim(np.ones(len(lid.T), bool)); a, bb = lid.P[[e[0] for e in E]], lid.P[[e[1] for e in E]]; k = len(E); q_ = np.arange(k); d = np.array([0, -.012, 0]); rim__ = Mesh(np.vstack([a, bb, a + d, bb + d]), None, np.vstack([np.c_[q_, q_ + k, q_ + 2 * k], np.c_[q_ + k, q_ + 3 * k, q_ + 2 * k]]), "paint"); keep = (a[:, 2] > HINGE + .004) | (bb[:, 2] > HINGE + .004); m.add(rim__.take(np.r_[keep, keep]))      # its thin edge
-    low = finder(lid); under = lambda x, z: next((p[1] - .010 for p in (low((x, .80, z - e), (0, 1, 0)) for e in (.004, .012, .025, .04, .06, .09, .13)) if p is not None), .95)
+    low = finder(lid); under = lambda x, z: next((p[1] - .017 for p in (low((x, .80, z - e), (0, 1, 0)) for e in (.004, .012, .025, .04, .06, .09, .13)) if p is not None), .95)
     side_ = path((-1.024, .8345), (-1.20, .833), (-1.32, .826), (-1.375, .806), (-1.398, .765), (-1.400, .70), (-1.395, .60), (-1.39, .40), n=4); base = lambda x, z: float(YJ(x)) - .006 if z > .79 else .815
     g = grid([[(x, base(x, z), z + .003), (x, under(x, z - .004), z)] for x, z in side_], "deck"); m.add(facing(g, (-1.6, 1.0, 3))); q = Mesh(g.P - [.0, 0, .008], g.N, g.T, "dark"); m.add(facing(q, (-1.1, .95, .5)))
     m.add(facing(grid([[(x, float(YJ(x)) + .001, float(ZJ(x)) - .004), (x, .868, float(ZJ(x)) - .06), (x, .872, .47)] for x in np.linspace(-1.36, -1.56, 5)], "deck"), (-1.4, 3, .6)))      # the hollow behind it
