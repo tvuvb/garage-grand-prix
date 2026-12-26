@@ -1,9 +1,11 @@
-// The scenery round a circuit: Monza in the royal park, late on a September afternoon (theme "park"), or the Hungaroring
-// in its dry bowl of hills on a summer midday (theme "valley", the parts of its own in scenery-valley.js). Everything static is built once and baked into vertex colours
+// The scenery round a circuit: Monza in the royal park, late on a September afternoon (theme "park"), the Hungaroring
+// in its dry bowl of hills on a summer midday (theme "valley", the parts of its own in scenery-valley.js), or Le Mans among its pines on a
+// June afternoon (theme "sarthe", in scenery-sarthe.js). Everything static is built once and baked into vertex colours
 // (unlit materials, no shadow maps), in chunks along the lap so the camera only pays for what it can see.
 // Per chunk: ground ribbon · solid parts · signs and crowds · trees · forest floor.
 import { rng, lin, mul, light, Build, canvas, DAY, setDay } from "./scenery-kit.js";
 import { VALLEY } from "./scenery-valley.js";
+import { SARTHE } from "./scenery-sarthe.js";
 import { buildStand } from "./scenery-stand.js";
 const THREE = window.THREE;
 
@@ -68,7 +70,7 @@ const signs = (look, title) => canvas(1024, 1024, g => {
   });
   ["150", "100", "50"].forEach((t, i) => { g.fillStyle = "#f4f2ea"; g.fillRect(i * 160, 480, 160, 160); g.fillStyle = "#111"; g.fillRect(i * 160 + 6, 486, 148, 148); g.fillStyle = "#f4f2ea"; g.fillRect(i * 160 + 14, 494, 132, 132); g.fillStyle = "#111"; g.font = `900 ${i < 2 ? 78 : 96}px Arial,sans-serif`; g.fillText(t, i * 160 + 80, 566, 128); });
   g.fillStyle = "#f07d12"; g.fillRect(480, 480, 160, 160); g.fillStyle = "#fff"; g.font = "900 110px Arial"; g.fillText("M", 560, 566);
-  g.fillStyle = "#15171c"; g.fillRect(640, 480, 384, 160); g.fillStyle = "#fff"; g.font = "italic 900 84px 'Arial Black',Arial"; g.fillText(title, 832, 552, 350); g.fillStyle = "#1c8a4a"; g.fillRect(660, 610, 116, 12); g.fillStyle = "#fff"; g.fillRect(776, 610, 116, 12); g.fillStyle = "#c3151c"; g.fillRect(892, 610, 116, 12);
+  g.fillStyle = "#15171c"; g.fillRect(640, 480, 384, 160); g.fillStyle = "#fff"; g.font = "italic 900 84px 'Arial Black',Arial"; g.fillText(title, 832, 552, 350); (look.flag || ["#1c8a4a", "#fff", "#c3151c"]).forEach((c, i) => { g.fillStyle = c; g.fillRect(660 + i * 116, 610, 116, 12); });
   // crowd: rows of heads and shoulders
   g.fillStyle = "#3b3a3d"; g.fillRect(0, 640, 1024, 192);
   const shirts = look.shirts;
@@ -134,13 +136,15 @@ const PARK = {
   lamp: ["#ffd6a0", 1.25], fill: ["#c4d8f8", "#55503c", 0.45],
 };
 
+const THEMES = { valley: VALLEY, sarthe: SARTHE };       // circuits with land, pits and bridges of their own; the rest is the park
+
 export function createScenery(track, { quality = 1, groves = false } = {}) {
-  const T = track, N = T.n, L = T.length, hi = quality > 0, V = T.theme === "valley" ? VALLEY : null, Q = V || PARK, R = rng(Q.seed);
+  const T = track, N = T.n, L = T.length, hi = quality > 0, V = THEMES[T.theme] || null, Q = V || PARK, R = rng(Q.seed);
   setDay(Q);                                            // nothing of the last circuit's light is left over
   const SUN = DAY.sun, STANDS = Q.stands, PIT = Q.pitSpan, BRIDGE = Q.bridge, CHUNKS = Q.chunks;
   const group = new THREE.Group(); group.name = V ? T.id : "monza";
   const mat = o => new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, toneMapped: false }, o));
-  const tex = { grain: grain(), turf: Q.turf(), foliage: Q.foliage(), signs: signs(Q, T.name.toUpperCase()) };
+  const tex = { grain: grain(), turf: Q.turf(), foliage: Q.foliage(), signs: signs(Q, Q.title || T.name.toUpperCase()) };
   const mats = {
     ribbon: mat({ map: tex.grain }), solid: mat({ side: THREE.DoubleSide }), signs: mat({ map: tex.signs }),
     trees: mat({ map: tex.foliage, alphaTest: 0.45, side: THREE.DoubleSide }),
@@ -178,7 +182,7 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < N; i++) { x0 = Math.min(x0, T.x[i]); x1 = Math.max(x1, T.x[i]); z0 = Math.min(z0, T.z[i]); z1 = Math.max(z1, T.z[i]); }
   x0 -= 120; z0 -= 120; x1 += 120; z1 += 120;
-  const G = 2, gw = Math.ceil((x1 - x0) / G), gh = Math.ceil((z1 - z0) / G), shade = new Float32Array(gw * gh);
+  const G = Q.shadeStep || 2, gw = Math.ceil((x1 - x0) / G), gh = Math.ceil((z1 - z0) / G), shade = new Float32Array(gw * gh);
   const sunLen = Math.hypot(SUN[0], SUN[2]), away = [-SUN[0] / sunLen, -SUN[2] / sunLen], slope = sunLen / SUN[1];
   function splat(x, z, rx, rz, a) {
     for (let j = Math.floor((z - rz - z0) / G); j <= (z + rz - z0) / G; j++) for (let i = Math.floor((x - rx - x0) / G); i <= (x + rx - x0) / G; i++) {
@@ -209,7 +213,7 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
       splat(x + away[0] * reach * 0.5, z + away[1] * reach * 0.5, w * 0.3, w * 0.3, 0.4);
     }
   }
-  const kit = { groves, T, N, L, hi, group, mats, tex, chunkAt, wrap, idx, at, headingAt, clear, splat, occupied, shaded, away, PIT, STANDS, mat };
+  const kit = { groves, T, N, L, hi, group, mats, tex, chunkAt, wrap, idx, at, headingAt, clear, splat, occupied, shaded, away, PIT, STANDS, mat, trim: Q.trim, banner: k => BANNERS[k] };
   if (V) V.land(kit);                                    // hills, banks and planting
   if (!V) {
     const TINTS = [[1.18, 1.04, 0.78], [1.0, 0.96, 0.84], [1.42, 1.14, 0.66], [0.82, 0.82, 0.76], [1.75, 1.18, 0.55]];  // a few already turning
@@ -249,6 +253,7 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
   /* ── furniture along the lap (before the ground, so their shade is on the grid) ── */
   const vert = (B, a, b, y0, y1, col) => B.quad([a[0], y0, a[2]], [b[0], y0, b[2]], [b[0], y1, b[2]], [a[0], y1, a[2]], col);
   const WHITE = lin("#e9e7df"), RED = lin("#c2161d"), GREEN = lin("#1f7a43"), STEEL = lin("#aeb4b8"), DARK = lin("#26282c"), CONCRETE = lin("#a9a396");
+  const RAIL = Q.rail ? Q.rail.map(lin) : [WHITE, RED, WHITE, GREEN];      // barriers, posts and painted run-off of an open circuit
   // a sign panel facing the track on side `side`, reading left to right from there
   function panel(B, s, len, d, y0, y1, side, rect, tint = [1, 1, 1]) {
     const a = at(side > 0 ? s + len : s, d), b = at(side > 0 ? s : s + len, d), [u0, v0, u1, v1] = rect;
@@ -268,6 +273,7 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
     const t = lv[3].r, c = light(RUBBER, 0, 1, 0);
     B.quad(t[0], t[1], t[2], t[3], c); if (n === 6) B.quad(t[0], t[3], t[4], t[5], c);
   }
+  const quiet = Q.quiet ? Q.quiet(kit) : () => false;     // country road: no hoardings on the straights
   for (const side of [1, -1]) {
     const wallArr = side > 0 ? T.wallR : T.wallL, ty = tyres[side > 0 ? 0 : 1];
     const railD = i => side * (wallArr[idx(i)] + (ty[idx(i)] ? 0.95 : 0));
@@ -278,7 +284,7 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
       const n = [-side * Math.sin(h), 0, -side * Math.cos(h)], steel = shaded(light(STEEL, ...n), a[0], a[2]);
       vert(B, a, b, 0.18, 0.46, steel); vert(B, a, b, 0.46, 0.56, mul(steel, 0.35)); vert(B, a, b, 0.56, 0.86, mul(steel, 1.12));
       const corner = Math.abs(bendAt(i)) > 1 / 200;
-      vert(B, a, b, 0.9, 1.06, light(corner ? ((i >> 2) % 2 ? RED : WHITE) : V ? [WHITE, RED, WHITE, GREEN][(i >> 3) % 4] : ((i >> 3) % 2 ? GREEN : WHITE), ...n));   // painted top rail
+      vert(B, a, b, 0.9, 1.06, light(corner ? ((i >> 2) % 2 ? RED : WHITE) : V ? RAIL[(i >> 3) % 4] : ((i >> 3) % 2 ? GREEN : WHITE), ...n));   // painted top rail
       const p = pt(i, 0.09);                                                                                             // post
       vert(B, p, [p[0] + Math.cos(h) * 0.14, 0, p[2] - Math.sin(h) * 0.14], 0, 1.12, DARK);
       if (d === 4) { const m = pt(i + 2, 0.09); vert(B, m, [m[0] + Math.cos(h) * 0.14, 0, m[2] - Math.sin(h) * 0.14], 0, 1.12, DARK); }
@@ -290,7 +296,7 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
     // hoardings behind the rail, catch fence in front of the crowds
     for (let s = 4, k = 0; s < L - 9; s += 8.4, k++) {
       const i = (s / T.step) | 0, crowd = occupied(s, side);
-      const show = crowd || Math.abs(bendAt(i)) > 1 / 300 || ((s / (V ? 100 : 170) + (side > 0 ? 0.5 : 0)) | 0) % (V ? 2 : 3) === 0;
+      const show = crowd || Math.abs(bendAt(i)) > 1 / 300 || ((s / (V ? 100 : 170) + (side > 0 ? 0.5 : 0)) | 0) % (V ? 2 : 3) === 0 && !quiet(s);
       if (show && !(Math.abs(s - BRIDGE) < 14)) {
         const d = side * (Math.max(wallArr[i], wallArr[idx(i + 4)]) + (ty[i] ? 1.3 : 0.4));
         panel(chunkAt(s).signs, s, 8, d, 0.98, 2.0, side, BANNERS[(((s / 67) | 0) * 3 + (side > 0 ? 5 : 0)) % BANNERS.length]);
@@ -305,7 +311,7 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
     for (let s = 20, gap = V ? 30 : 40; s < L; s += gap) {
       const i = (s / T.step) | 0, p = pt(i, 0.5);
       if (occupied(s, side)) continue;
-      const B = chunkAt(s).solid; B.box(p[0], 1.0, p[2], 0.14, 2.0, 0.14, T.h[i], WHITE); B.box(p[0], 2.14, p[2], 0.18, 0.3, 0.18, T.h[i], (s / gap | 0) % 2 ? RED : V ? GREEN : lin("#f4a014"));
+      const B = chunkAt(s).solid; B.box(p[0], 1.0, p[2], 0.14, 2.0, 0.14, T.h[i], WHITE); B.box(p[0], 2.14, p[2], 0.18, 0.3, 0.18, T.h[i], (s / gap | 0) % 2 ? RED : V ? RAIL[3] : lin("#f4a014"));
     }
   }
   // marshal posts
@@ -334,8 +340,8 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
   for (const [a, b, side, main] of STANDS) {
     const segs = Math.max(1, Math.round((b - a) / 14)), len = (b - a) / segs;
     let base = 0; for (let s = a; s <= b; s += 4) base = Math.max(base, (side > 0 ? T.wallR : T.wallL)[idx(Math.round(wrap(s) / T.step))]);
-    const kind = main || (V ? null : "open");
-    if (kind) buildStand({ a, b, side, base, hi, world: at, chunkAt, shirts: Q.shirts, seed: Q.seed + a, kind });   // a model in place of the plain blocks below
+    const kind = main || (V && !Q.openStands ? null : "open");
+    if (kind) buildStand({ a, b, side, base, hi, world: at, chunkAt, shirts: Q.shirts, seed: Q.seed + a, kind, paint: Q.trim && lin(Q.trim[2]) });   // a model in place of the plain blocks below
     for (let k = 0; k < segs; k++) {
       const s = a + k * len, c = chunkAt(s + len / 2), h = headingAt(s + len / 2), n = [-side * Math.sin(h), 0, -side * Math.cos(h)];
       const P = (u, off, y) => at(s + u * len, side * (base + off), y);
@@ -473,7 +479,7 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
   // rubber laid on the racing line: two wheel tracks in a broader darkening, heavier into the stops
   const braking = T.corners.filter(c => c.board || Q.marks.includes(c.name)).map(c => [c.from - 110, c.from + 30]);
   for (let i0 = 0, rows = 1; i0 < N; i0 += rows) {
-    rows = !V || !straight(i0) ? rowStep : hi ? 2 : straight(idx(i0 + 2)) && !T.kerbR[i0] && !T.kerbL[i0] ? 4 : 2;
+    rows = !V || !straight(i0) ? rowStep : hi && !Q.longRows ? 2 : straight(idx(i0 + 2)) && !T.kerbR[i0] && !T.kerbL[i0] ? 4 : 2;
     const i1 = Math.min(i0 + rows, N), s = i0 * T.step, C = chunkAt(s + T.step), B = C.ribbon;
     const vtx = (i, d, col, y = 0) => {
       const k = idx(i), x = T.x[k] + Math.sin(T.h[k]) * d, z = T.z[k] + Math.cos(T.h[k]) * d;
@@ -510,11 +516,11 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
         strip(lim(a + kerbA, i0), lim(b + kerbB, j), mul(red, K), 0.018);
         strip(lim(a + (kerbA ? 0.9 : 0), i0), lim(b + (kerbB ? 0.9 : 0), j), mul(COL.green, K), 0.008);
       }
-      const bands = ((s / 14) | 0) % 2; let patchy = 0.82 + 0.36 * noise(T.x[i0] * 1.7 + side * 40, T.z[i0] * 1.7); if (V) patchy = 1 + (patchy - 1) * 0.3;   // parched turf is not mown in stripes
+      const bands = ((s / 14) | 0) % 2; let patchy = 0.82 + 0.36 * noise(T.x[i0] * 1.7 + side * 40, T.z[i0] * 1.7); if (V) patchy = 1 + (patchy - 1) * (Q.mown || 0.3);   // parched turf is not mown in stripes
       const grass = mul(bands ? COL.grass : COL.grass2, K * patchy), grass2 = mul(bands ? COL.grass2 : COL.grass, K * (1.64 - patchy));
       if (run === 2) {
         strip(a + (end(i0) - a) * 0.72, b + (end(j) - b) * 0.72, mul(COL.runoff, K * (0.9 + 0.2 * patchy)));
-        const stripe = V ? ((i0 >> 3) % 2 ? GREEN : WHITE) : ((i0 >> 2) % 3 === 0 ? RED : (i0 >> 2) % 3 === 1 ? WHITE : GREEN);
+        const stripe = V ? ((i0 >> 3) % 2 ? RAIL[3] : WHITE) : ((i0 >> 2) % 3 === 0 ? RED : (i0 >> 2) % 3 === 1 ? WHITE : GREEN);
         strip(lim(a + 1.4, i0), lim(b + 1.4, j), mul(stripe, K * 0.9));
         strip(end(i0), end(j), mul(COL.runoff, K * 0.8));
       } else if (run === 1) {
@@ -525,7 +531,7 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
         for (const [f, c] of V ? [[0.2, grass], [0.5, grass2], [1, grass]] : [[0.2, grass], [0.3, grass2], [0.45, grass], [0.62, grass2], [0.8, grass], [1, grass2]]) strip(a + (end(i0) - a) * f, b + (end(j) - b) * f, mul(c, V ? 1 : 0.93 + 0.14 * R()));
       }
       // darker forest floor behind the barrier (the valley has none: its ground runs on as it is)
-      if (V) continue;
+      if (V && !(Q.wood && Q.wood(s, side) > 0.5)) continue;
       const F = C.floor, fv = (i, d) => { const k = idx(i), x = T.x[k] + Math.sin(T.h[k]) * d * side, z = T.z[k] + Math.cos(T.h[k]) * d * side; return F.v(x, 0, z, shaded(mul(COL.forest, K), x, z), x / 9, z / 9); };
       const q = F.n; fv(i0, end(i0)); fv(i1, end(j)); fv(i1, end(j) + 14); fv(i0, end(i0) + 14);
       if (side > 0) F.i.push(q, q + 2, q + 1, q, q + 3, q + 2); else F.i.push(q, q + 1, q + 2, q, q + 2, q + 3);
@@ -544,7 +550,7 @@ export function createScenery(track, { quality = 1, groves = false } = {}) {
 
   // endless park floor: drawn first without writing depth, so nothing can ever fight with it
   {
-    const size = 6000, geo = new THREE.PlaneGeometry(size, size);
+    const size = Q.ground || 6000, geo = new THREE.PlaneGeometry(size, size);
     geo.rotateX(-Math.PI / 2);
     const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * size / 56, uv.getY(i) * size / 56);
     const ground = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex.turf, color: new THREE.Color(...Q.tint), depthWrite: false, toneMapped: false }));

@@ -101,6 +101,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 .lapbox .seg button[aria-checked="true"] { flex: 1.7; }
 .setup .row > .seg { flex: 1; }
 .setup .rules > .seg { flex: 1.25; }
+.setup .row > [data-seg="set:track"] { flex: 1.9; }                        /* three names against two short words */
+.setup .row > [data-seg="set:track"] button { flex: 1 1 auto; }
+.setup .version[hidden] { display: none; }
 .lapbox .free { display: none; font-size: 14px; color: var(--soft); }
 .setup.trial .lapbox .seg, .setup.trial .rules > .seg { display: none; }
 .setup.trial .lapbox .free { display: block; line-height: 44px; }
@@ -334,6 +337,7 @@ body:not([data-screen="race"]) .ctl:not(.ghost) { display: none; }
 /* short screens: Safari's bars showing, or a small phone */
 .panel, .land .side { overflow: hidden auto; touch-action: pan-y; }
 .land.w700 .setup .seg button { font-size: 12.5px; padding: 0 2px; }
+.land.short .versions .card .blurb { display: none; }                      /* makes room for the second version of a circuit */
 .land.h385 .card .blurb, .port.h740 .card .blurb { display: none; }
 .land.h340 .card .stats, .port.h600 .card .stats, .port.h600 .ring { display: none; }
 .port.h600 .tip.brake { bottom: calc(300px + var(--sab)); }

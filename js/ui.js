@@ -5,7 +5,7 @@ import { CLASSES } from "./cars.js";
 import { medal } from "./medals.js";
 import { createGaps } from "./gaps.js";
 const MENU_KEY = "garage-gp-menu";
-const MODES = [["race", "Race"], ["trial", "Time trial"]], LAPS = [[1, "1"], [3, "3"], [5, "5"]], LEVELS = [[0, "Easy"], [1, "Fair"], [2, "Hard"]];
+const MODES = [["race", "Race"], ["trial", PC ? "Time trial" : "Trial"]], LAPS = [[1, "1"], [3, "3"], [5, "5"]], LEVELS = [[0, "Easy"], [1, "Fair"], [2, "Hard"]];
 const STATS = [["speed", "Speed"], ["accel", "Acceleration"], ["grip", "Grip"], ["brakes", "Brakes"], ["drift", "Drift"]];
 const SETTINGS = [
   ["camera", "Camera", [["chase", "Chase"], ["far", "Far"], ["driver", "Driver"]]],
@@ -43,6 +43,8 @@ export function createUI(root, { cars, tracks, settings, on }) {
   const stored = (() => { try { return JSON.parse(localStorage.getItem(MENU_KEY) || "{}") || {}; } catch { return {}; } })();
   const opt = Object.assign({ mode: "race", laps: 3, difficulty: 0, rivals: "class" }, stored);
   const classes = PC ? CLASSES.filter(([k]) => cars.some(c => c.cls === k)) : [], className = k => CLASSES.find(q => q[0] === k)?.[1];      // a phone's five cars always race together
+  // a circuit with a second version shows as one track, with a choice of its own under it
+  const trackOf = id => tracks.find(t => t.id === id) || tracks[0], base = id => trackOf(id).variantOf || trackOf(id).id, versions = id => tracks.filter(t => base(t.id) === id);
   const remember = () => { try { localStorage.setItem(MENU_KEY, JSON.stringify(opt)); } catch { /* private mode */ } };
   let index = Math.max(0, cars.findIndex(c => c.id === settings.car)), screen = "", sheetFrom = null;
   const touchy = "ontouchstart" in window || navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches;
@@ -74,7 +76,8 @@ export function createUI(root, { cars, tracks, settings, on }) {
         <dl class="facts">${["Power", "Weight", "0–100", "Top speed"].map(t => `<div><dt>${t}</dt><dd></dd></div>`).join("")}</dl>
       </article>
       <div class="setup">
-        <div class="row">${seg("set:track", "Track", tracks.map(t => [t.id, t.name]))}${seg("mode", "Mode", MODES)}</div>
+        <div class="row">${seg("set:track", "Track", tracks.filter(t => !t.variantOf).map(t => [t.id, t.name]))}${seg("mode", "Mode", MODES)}</div>
+        ${tracks.filter(t => !t.variantOf && versions(t.id).length > 1).map(t => `<div class="row version" data-of="${t.id}" hidden>${seg("version", t.name + " version", versions(t.id).map(v => [v.id, v.variant]))}</div>`).join("")}
         <div class="row rules"><div class="lapbox">${seg("laps", "Laps", LAPS)}<span class="free">Unlimited laps</span></div>${seg("difficulty", "Difficulty", LEVELS)}</div>
         ${classes.length > 1 ? `<div class="row rivals">${seg("rivals", "Rivals", [["class", "Same class"], ["all", "All classes"]])}</div>` : ""}
         <button type="button" class="go" data-act="go">Go</button>
@@ -115,7 +118,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
         o === "range" ? `<input type="range" min="0" max="1" step="0.05" data-range="${k}" aria-label="${label}">`
         : o ? seg("set:" + k, label, o)
         : `<button type="button" role="switch" class="switch" data-switch="${k}" aria-label="${label}"><i></i></button>`}</div>`).join("")}</div>
-    ${SHORTCUTS}<p class="credit">Track map: TUMFTM racetrack database, © OpenStreetMap contributors. 3D: three.js.</p></div>
+    ${SHORTCUTS}<p class="credit">Track maps: TUMFTM racetrack database, track-atlas, IGN, © OpenStreetMap contributors. 3D: three.js.</p></div>
   </section>
 
   <section class="coach" hidden>
@@ -174,7 +177,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
     clearTimeout(recordTimer); if (!on.record) return;
     recordTimer = setTimeout(() => {
       if (screen !== "menu") return;
-      const { time, goals } = on.record(cars[index].id, settings.track), won = medal(time, goals), name = tracks.find(t => t.id === settings.track)?.name || "";
+      const { time, goals } = on.record(cars[index].id, settings.track), won = medal(time, goals), at = trackOf(settings.track), name = at.variantOf ? at.variant.toLowerCase() : at.name;
       recordBox.querySelector("p span").textContent = time > 0 ? `Best lap, ${name}` : `No lap yet, ${name}`; recordBox.querySelector("p b").textContent = lapClock(time);
       recordBox.querySelector("ol").innerHTML = goals.map((g, i) => `<li class="${g.id}${i < won ? " won" : ""}${i === Math.min(won, 2) ? " next" : ""}" aria-label="${g.name}, ${lapClock(g.time, 1)}${i < won ? ", won" : ""}"><i></i>${lapClock(g.time, 1)}</li>`).join("");
       recordBox.hidden = false;
@@ -196,11 +199,12 @@ export function createUI(root, { cars, tracks, settings, on }) {
 
   function checks() {
     for (const s of $$("[data-seg]")) {
-      const name = s.dataset.seg, val = name.startsWith("set:") ? settings[name.slice(4)] : opt[name];
+      const name = s.dataset.seg, val = name === "set:track" ? base(settings.track) : name === "version" ? settings.track : name.startsWith("set:") ? settings[name.slice(4)] : opt[name];
       for (const b of s.children) { const is = b.dataset.v === String(val); b.setAttribute("aria-checked", is); b.tabIndex = is ? 0 : -1; }
     }
     for (const b of $$("[data-switch]")) b.setAttribute("aria-checked", !!settings[b.dataset.switch]);
-    $(".stage h1 small").textContent = tracks.find(t => t.id === settings.track)?.name || "";
+    $(".stage h1 small").textContent = trackOf(base(settings.track)).name;
+    let several = false; for (const v of $$(".version")) { v.hidden = v.dataset.of !== base(settings.track); several ||= !v.hidden; } $(".side").classList.toggle("versions", several);
     $("[data-range]").value = settings.sound;
     $(".setup").classList.toggle("trial", opt.mode === "trial");
     wrap.dataset.side = settings.steerSide === "right" ? "right" : "left";
@@ -247,7 +251,9 @@ export function createUI(root, { cars, tracks, settings, on }) {
     else if (b.dataset.switch) change(b.dataset.switch, !settings[b.dataset.switch]);
     else if (b.parentNode.dataset.seg) {
       const name = b.parentNode.dataset.seg;
-      if (name.startsWith("set:")) { const k = name.slice(4), v = k === "quality" ? +b.dataset.v : b.dataset.v; if (settings[k] !== v) change(k, v); }
+      if (name === "version") { if (settings.track !== b.dataset.v) { opt.version = { ...opt.version, [base(b.dataset.v)]: b.dataset.v }; remember(); change("track", b.dataset.v); } }
+      else if (name === "set:track") { const v = b.dataset.v, last = opt.version?.[v]; if (base(settings.track) !== v) change("track", versions(v).some(t => t.id === last) ? last : v); }
+      else if (name.startsWith("set:")) { const k = name.slice(4), v = k === "quality" ? +b.dataset.v : b.dataset.v; if (settings[k] !== v) change(k, v); }
       else { opt[name] = name === "mode" || name === "rivals" ? b.dataset.v : +b.dataset.v; remember(); checks(); }
     } else ACT[b.dataset.act]?.();
     if (!b.dataset.car && !["prev", "next"].includes(b.dataset.act)) ping("tick");

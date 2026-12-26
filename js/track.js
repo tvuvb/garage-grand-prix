@@ -43,7 +43,7 @@ export function createTrack(data, opt = {}) {
   for (let i = 0; i < n; i++) { const a = (i + n - 1) % n, b = (i + 1) % n; k[i] = wrapAngle(h[b] - h[a]) / (2 * length / n); }
   const curv = blur(k, 2);                                   // + turns left, - turns right (1/m)
 
-  const T = { id: data.id, name: data.name, theme: data.theme || "park", flying: data.flying || { back: 160, speed: 30 }, n, step: length / n, length, x, z, h, curv, wR, wL, s: s.subarray(0, n), line: new Float64Array(n), lineCurv: new Float64Array(n) };
+  const T = { id: data.id, name: data.name, theme: data.theme || "park", buildings: data.buildings || null, flying: data.flying || { back: 160, speed: 30 }, n, step: length / n, length, x, z, h, curv, wR, wL, s: s.subarray(0, n), line: new Float64Array(n), lineCurv: new Float64Array(n) };
 
   // nearest point on the centre line. hint = last known index (fast local search); omit it for a full search.
   T.locate = (px, pz, hint, out = {}) => {

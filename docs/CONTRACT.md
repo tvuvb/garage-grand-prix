@@ -1,6 +1,6 @@
 # Garage Grand Prix: how the pieces connect
 
-A personal arcade racer for iPhone Safari, with a PC version on top (see "PC version"). Five cars from the owner's die-cast collection race at Monza.
+A personal arcade racer for iPhone Safari, with a PC version on top (see "PC version"). Five cars from the owner's die-cast collection race at Monza, Budapest and Le Mans.
 Feel target: GTA Online stunt/road races. Strong grip, instant fun, easy handbrake slides, slipstream, contact without spinning out, a chase camera that pulls back with speed. Not a sim, but each car must feel different.
 Plain ES modules in `js/`, no bundler, no npm dependencies, no network use at run time. Global `window.THREE` is three.js r149 (UMD, vendor/three.min.js). Use r149 names (`outputEncoding`, `sRGBEncoding`, `convertSRGBToLinear`).
 Must hold 60 fps on an iPhone: few draw calls (aim under 150), few lights, no per-frame allocation in hot paths, no post-processing (that is for the PC version only).
@@ -12,6 +12,8 @@ Right of forward = (sin h, cos h). Lateral offset `d` is + to the right. Steerin
 
 ## Track (js/track.js, data/<id>.js, js/tracks.js)
 `js/tracks.js`: `TRACKS` (data, for menus), `getTrack(id)` (geometry, made once and kept). A new circuit = an entry in tools/make-track.mjs, an import in tracks.js, and a scenery theme. `flying` = where a time trial begins, `theme` = scenery, `corner.board` = brake boards.
+Two versions of a circuit are two entries with their own id, so records, medals and ghosts stay apart: `variant` is the name on the button, and `variantOf` on the second one names the first. The menu then shows one track with a second row for its versions and remembers the last one used (`opt.version`).
+Le Mans: `tools/make-lemans.mjs <track-atlas dir>` writes `data/lemans.js` (with `buildings`: houses and halls along the road) and `data/lemans-straight.js`, which imports it and swaps only the two stretches round the chicanes.
 `createTrack(monza)` -> T: `n, step(≈2 m), length(5788), x[], z[], h[], curv[] (+left), wR[], wL[] (road half widths), kerbR/L[], runR/L[] (0 grass,1 gravel,2 asphalt), wallR/L[] (barrier distance from centre), line[] (racing line offset), lineCurv[], corners[{name,dir,from,apex,to}]`,
 `T.locate(x,z,hintIndex,out) -> {i,s,d,h,curv,wR,wL}`, `T.at(s,d,out) -> {x,z,h,i,curv,wR,wL}`, `T.surface(i,d) -> "road"|"kerb"|"asphalt"|"grass"|"gravel"`. s = 0 is the start line; cars run toward increasing s (clockwise).
 
@@ -51,6 +53,7 @@ Pitch +nose up, roll + leans right.
 `createCameraRig(camera) -> { mode, modes:["chase","far","driver"], next(), snap(car), update(car, dt, {look, aspect}) , shake(force) }`. "driver" is a view over the bonnet from the driver's eye point; `spec.phys` may supply eye position. Must work in portrait and landscape. The rig needs only a camera object with position/lookAt/fov/updateProjectionMatrix.
 
 ## Scenery (js/scenery.js)
+Themes: `park` (Monza, in scenery.js itself), `valley` (Budapest, js/scenery-valley.js) and `sarthe` (Le Mans, js/scenery-sarthe.js: stands and pits, tyre bridge, big wheel, pine woods and houses beside the public road). A theme is an object of options that scenery.js reads, plus functions that add its own things.
 `createScenery(track, {quality:0|1}) -> { group, update(camera, time), sun: DirectionalLight, setLights(n 0..5) (start gantry red lights, 5 = all on, 0 = out), sky, fog }`
 Monza's main grandstand (`PARK.stands` marked "main") is a model: `tools/blender/grandstand.py` (bpy; see its docstring) writes `js/models/grandstand.js`: integers, 9 per vertex (position cm, normal, palette index, baked occlusion and sun), index lists per part (`bay` 10 m long, `bayTrim` for quality 1, `start`, `end`, `flag`), seats and two spectator meshes.
 The other six stands use the smaller open one: `tools/blender/tribune.py` writes `js/models/tribune.js` in the same layout, with four baked suns instead of one because those stands face different ways. `tools/blender/standkit.py` holds what both recipes share.

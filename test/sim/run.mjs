@@ -57,11 +57,11 @@ function wallRoom(c) {
 }
 // ── help and goals ──
 { // the racing line: following nothing but its colours gives clean laps, in every car on every circuit
-  for (const id of ["monza", "budapest"]) {
+  for (const id of ["monza", "budapest", "lemans", "lemans-straight"]) {
     const L = getTrack(id), info = []; let pass = true;
     for (const c of CARS) {
       const r = createRace({ track: L, playerId: c.id, mode: "trial", laps: 2, seed: 1, assists: { autoThrottle: false } }), bot = lineBot(L, c, prng(5)), list = goals(L, c); let off = 0, hits = 0;
-      for (let t = 0; t < 320 && r.phase !== "finished"; t += DT) { r.step(DT, bot(r.player, DT)); if (r.player.surface === "grass" || r.player.surface === "gravel") off += DT; for (const e of r.events) if (e.type === "hit") hits++; r.events.length = 0; }
+      for (let t = 0; t < Math.max(320, L.length * .045) && r.phase !== "finished"; t += DT) { r.step(DT, bot(r.player, DT)); if (r.player.surface === "grass" || r.player.surface === "gravel") off += DT; for (const e of r.events) if (e.type === "hit") hits++; r.events.length = 0; }
       const best = r.player.bestLap; pass &&= r.phase === "finished" && !hits && off < 4 && medal(best, list) >= 1; info.push(`${c.id} ${f1(best)}${off > .05 ? ` (${f1(off)} s off)` : ""}`);
     }
     ok(`${id}: braking by the colours of the racing line gives clean laps worth a medal`, pass, info.join(" "));
@@ -71,7 +71,7 @@ function wallRoom(c) {
   ok("racing line: green before the braking point, red after it, green again when slow", warn(G, z - 8, u, 0, 40) < .5 && warn(G, q, u, 0, 60) > 1.9 && warn(G, q, G.v[q] - 1, 0, 10) === 0);
 }
 { // medals: harder and harder, and as hard for one car as for another
-  const all = ["monza", "budapest"].map(id => CARS.map(c => goals(getTrack(id), c))).flat(), S1 = solo("gt3rs", LEVELS[0].pace, 2).times[1], S2 = solo("gt3rs", LEVELS[1].pace, 2).times[1], S3 = solo("gt3rs", LEVELS[2].pace, 2).times[1], g = goals(T, spec("gt3rs"));
+  const all = ["monza", "budapest", "lemans", "lemans-straight"].map(id => CARS.map(c => goals(getTrack(id), c))).flat(), S1 = solo("gt3rs", LEVELS[0].pace, 2).times[1], S2 = solo("gt3rs", LEVELS[1].pace, 2).times[1], S3 = solo("gt3rs", LEVELS[2].pace, 2).times[1], g = goals(T, spec("gt3rs"));
   ok("medals: gold is quicker than silver, silver than bronze", all.every(l => l.length === 3 && l[0].time > l[1].time && l[1].time > l[2].time));
   ok("medals: a Fair rival's lap earns silver, a Hard one's gold, an Easy one's about bronze", medal(S2, g) === 2 && medal(S3, g) === 3 && Math.abs(S1 / g[0].time - 1) < .02 && medal(0, g) === 0, `${f1(S1)} ${f1(S2)} ${f1(S3)} against ${g.map(q => q.time).join(" ")}`);
 }
@@ -136,6 +136,21 @@ for (const kind of ["grass", "gravel"]) {
   const wins = track => { const w = {}; for (let seed = 1; seed <= 16; seed++) { const id = runRace({ playerId: "amggt", difficulty: 1, seed, laps: 3, track }).real.find(r => r.id !== "amggt").id; w[id] = (w[id] || 0) + 1; } return w; };
   const m = wins("monza"), b = wins("budapest"), top = (w, id) => w[id] >= 8 && w[id] < 16 && Object.values(w).every(v => v <= w[id]);
   ok("races follow the circuit: One:1 at Monza, GT3 RS at Budapest", top(m, "one1") && top(b, "gt3rs"), JSON.stringify([m, b])); }
+// ── Le Mans, with and without the chicanes on the Mulsanne Straight ──
+{
+  const A = getTrack("lemans"), B = getTrack("lemans-straight"), name = T => T.corners.map(c => c.name).join();
+  ok("Le Mans is 13.6 km; the version without chicanes only lacks those two corners", Math.abs(A.length - 13626) < 40 && A.length - B.length > 40 && A.length - B.length < 90 && name(A).replace("First Chicane,Second Chicane,", "") === name(B), `${A.length.toFixed(0)} and ${B.length.toFixed(0)} m`);
+  let far = 0; for (let i = 0; i < B.n; i++) { const s = i * B.step; if (s < 3850 || s > 6300) { const q = A.locate(B.x[i], B.z[i], null); far = Math.max(far, Math.abs(q.d)); } }
+  ok("both versions are the same road everywhere else", far < .3, `at most ${(far * 100).toFixed(0)} cm apart`);
+  let close = 1e9; for (let i = 0; i < A.n; i += 4) for (let j = i + 60; j < A.n; j += 4) if (A.n - (j - i) > 60) close = Math.min(close, Math.hypot(A.x[i] - A.x[j], A.z[i] - A.z[j]) - Math.max(A.wallR[i], A.wallL[i]) - Math.max(A.wallR[j], A.wallL[j]));
+  ok("no two parts of the lap share ground", close > 5, `${f1(close)} m between barriers`);
+  const lap = L => by(c => { let top = 0; const r = solo(c.id, .95, 2, (_, p) => { top = Math.max(top, p.speed); }, L); return { ...r, top }; }), a = lap(A), b = lap(B), show = r => CARS.map(c => `${c.id} ${f1(r[c.id].times[0])}`).join(" ");
+  ok("Le Mans: clean AI laps in every car", CARS.every(c => [a, b].every(r => r[c.id].times.length === 2 && r[c.id].off < 2 && !r[c.id].hits)), show(a) + " | " + show(b));
+  ok("without chicanes every car is faster, and the One:1 passes 400 km/h", CARS.every(c => b[c.id].times[0] < a[c.id].times[0] - 8 && b[c.id].top > a[c.id].top) && b.one1.top * 3.6 > 400, CARS.map(c => (b[c.id].top * 3.6).toFixed(0)).join(" "));
+  for (const track of ["lemans", "lemans-straight"]) { const r = runRace({ playerId: "murcielago", difficulty: 1, seed: 2, laps: 1, track, maxT: 330 }); ok(`${track}: a five-car race runs to the end`, r.done && !r.nan && !r.over && r.stuck < 5 && r.real.length === 5, `place ${r.pos}, ${f1(r.res[0].time)} s, ${r.hits} touches, longest stop ${f1(r.stuck)} s`); }
+  const r = createRace({ track: B, playerId: "one1", mode: "trial", laps: 2, seed: 1 }), rec = createRecorder(), bot = phoneBot(B, prng(5)); for (let t = 0; t < 330 && !rec.lap; t += DT) { r.step(DT, bot(r.player, DT)); rec.step(r.player); r.events.length = 0; }
+  const text = JSON.stringify(rec.lap || 0), g = rec.lap && createReplay(JSON.parse(text)); ok("the ghost of a whole lap of Le Mans is kept, at 430 km/h too", !!g && g.at(60) && g.at(rec.lap.time) && text.length < 24e3, `${rec.lap ? f1(rec.lap.time) : "no lap"} s, ${(text.length / 1024).toFixed(1)} KB`);
+}
 // ── laps, wrong way, jump start, reset ──
 {
   const r = createRace({ track: T, playerId: "p1gtr", laps: 2, seed: 3 }), p = r.player, z = p.x; for (let t = 0; t < 3; t += DT) r.step(DT, { throttle: 1, steer: 1 }); ok("no jump start", p.x === z && r.phase === "countdown"); while (r.phase !== "racing") r.step(DT, {});
