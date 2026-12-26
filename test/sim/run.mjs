@@ -5,7 +5,13 @@ import { track as T, CARS, DT, straight, braking, cornering, slideTest, onPad, d
 import { lapTimes } from "./circuits.mjs";
 import { solo } from "./solo.mjs";
 import { runRace } from "./races.mjs";
-import { phoneBot } from "./bot.mjs";
+import { phoneBot, lineBot } from "./bot.mjs";
+import { getTrack } from "../../js/tracks.js";
+import { LEVELS } from "../../js/ai.js";
+import { lineGuide, warn } from "../../js/line.js";
+import { goals, medal } from "../../js/medals.js";
+import { createRecorder, createReplay } from "../../js/ghost.js";
+import { createGaps } from "../../js/gaps.js";
 import { createRace, prng, FIELD } from "../../js/race.js";
 import { createCameraRig } from "../../js/camera.js";
 import { assist } from "../../js/physics.js";
@@ -48,6 +54,42 @@ function wallRoom(c) {
   const P = i => { const j = (i + n) % n; return [T.x[j] + Math.sin(T.h[j]) * W[j] * sd, T.z[j] + Math.cos(T.h[j]) * W[j] * sd]; };
   for (let q = -14; q < 14; q++) { const [ax, az] = P(i0 + q), [bx, bz] = P(i0 + q + 1), dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(ax + dx * u - c.x, az + dz * u - c.z)); }
   return Math.abs(c.track.d) > W[i0] ? -best : best;
+}
+// ── help and goals ──
+{ // the racing line: following nothing but its colours gives clean laps, in every car on every circuit
+  for (const id of ["monza", "budapest"]) {
+    const L = getTrack(id), info = []; let pass = true;
+    for (const c of CARS) {
+      const r = createRace({ track: L, playerId: c.id, mode: "trial", laps: 2, seed: 1, assists: { autoThrottle: false } }), bot = lineBot(L, c, prng(5)), list = goals(L, c); let off = 0, hits = 0;
+      for (let t = 0; t < 320 && r.phase !== "finished"; t += DT) { r.step(DT, bot(r.player, DT)); if (r.player.surface === "grass" || r.player.surface === "gravel") off += DT; for (const e of r.events) if (e.type === "hit") hits++; r.events.length = 0; }
+      const best = r.player.bestLap; pass &&= r.phase === "finished" && !hits && off < 4 && medal(best, list) >= 1; info.push(`${c.id} ${f1(best)}${off > .05 ? ` (${f1(off)} s off)` : ""}`);
+    }
+    ok(`${id}: braking by the colours of the racing line gives clean laps worth a medal`, pass, info.join(" "));
+  }
+  // red where this car must brake, from where it must brake, and green once it is slow enough
+  const G = lineGuide(T, spec("one1")), z = G.kind.findIndex((k, i) => k === 2 && G.kind[(i + T.n - 1) % T.n] !== 2), q = z + 12, u = G.peak[z];
+  ok("racing line: green before the braking point, red after it, green again when slow", warn(G, z - 8, u, 0, 40) < .5 && warn(G, q, u, 0, 60) > 1.9 && warn(G, q, G.v[q] - 1, 0, 10) === 0);
+}
+{ // medals: harder and harder, and as hard for one car as for another
+  const all = ["monza", "budapest"].map(id => CARS.map(c => goals(getTrack(id), c))).flat(), S1 = solo("gt3rs", LEVELS[0].pace, 2).times[1], S2 = solo("gt3rs", LEVELS[1].pace, 2).times[1], S3 = solo("gt3rs", LEVELS[2].pace, 2).times[1], g = goals(T, spec("gt3rs"));
+  ok("medals: gold is quicker than silver, silver than bronze", all.every(l => l.length === 3 && l[0].time > l[1].time && l[1].time > l[2].time));
+  ok("medals: a Fair rival's lap earns silver, a Hard one's gold, an Easy one's about bronze", medal(S2, g) === 2 && medal(S3, g) === 3 && Math.abs(S1 / g[0].time - 1) < .02 && medal(0, g) === 0, `${f1(S1)} ${f1(S2)} ${f1(S3)} against ${g.map(q => q.time).join(" ")}`);
+}
+{ // the ghost drives the recorded lap again
+  const r = createRace({ track: T, playerId: "p1gtr", mode: "trial", laps: 3, seed: 1 }), bot = phoneBot(T, prng(5)), rec = createRecorder(), drove = []; let first = null, from = 0;
+  for (let t = 0; t < 400 && r.phase !== "finished"; t += DT) {
+    r.step(DT, bot(r.player, DT)); rec.step(r.player); const p = r.player; if (p.lap === 2) drove.push([p.lapTime, p.x, p.z, p.h]); if (p.lap === 3 && !first) { first = JSON.parse(JSON.stringify(rec.lap)); from = p.lastLap; break; } r.events.length = 0;
+  }
+  const g = createReplay(first); let far = 0, turn = 0; for (const [t, x, z, h] of drove) { if (!g.at(t)) continue; far = Math.max(far, Math.hypot(g.pose.x - x, g.pose.z - z)); turn = Math.max(turn, Math.abs(Math.sin((g.pose.h - h) / 2))); }
+  ok("ghost: a saved lap plays back where it was driven", first.time === from && far < .25 && turn < .02 && !g.at(from + .1) && !g.at(-.1) && g.at(from), `within ${(far * 100).toFixed(0)} cm, ${(JSON.stringify(first).length / 1024).toFixed(1)} KB`);
+}
+{ // gaps: seconds, like a timing screen
+  const r = createRace({ track: T, playerId: "gt3rs", laps: 2, difficulty: 1, seed: 3 }), bot = phoneBot(T, prng(2)), gaps = createGaps(r), marks = new Map(); let worst = 0, n = 0;
+  for (let t = 0; t < 120; t += DT) {
+    const was = r.cars.map(c => c.sim.dist); r.step(DT, bot(r.player, DT, r.cars)); r.events.length = 0; gaps.update();
+    r.cars.forEach((c, i) => { if (was[i] < 3000 && c.sim.dist >= 3000) { for (const [o, at] of marks) { worst = Math.max(worst, Math.abs(gaps.between(o, c) - (r.time - at))); n++; } marks.set(c, r.time); } });
+  }
+  ok("gaps: the seconds shown are the seconds between two cars at the same place", n === 10 && worst < .12, `${n} pairs, at most ${worst.toFixed(2)} s out`);
 }
 // ── off the road ──
 for (const kind of ["grass", "gravel"]) {

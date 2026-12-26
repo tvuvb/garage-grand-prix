@@ -68,8 +68,16 @@ A car in the `MODELS` table (now all five: `one1`, `murcielago`, `p1gtr`, `amggt
 `createUI(root, { cars: CARS, tracks: TRACKS, settings, on }) -> { show("menu"|"race"|"pause"|"results"|"loading", data), frame(race, dt), flash(text, kind), progress(0..1,label), bestSplits(), selected }`
 In time trials, pass the saved `splits` to `show("race", data)` and save `bestSplits()` after `frame()` on a new record. The numeric best and its matching splits share one storage write per record. Older records without splits still support full-lap comparisons.
 `on = { select(id), start({carId, trackId, mode, laps, difficulty}), pause(), resume(), restart(), quit(), setting(key,value), camera(), reset() }`
-settings = `{ camera, autoThrottle:false, controls:2, steerHelp:true, sound:0..1, units:"km/h"|"mph", steerSide:"left"|"right", quality }` saved in localStorage (try/catch).
+`on.record(carId, trackId) -> { time, goals }` fills the medal plate in the garage. Pass `goals` to `show("race", data)` in time trials: the display names the next medal to go for.
+settings = `{ camera, autoThrottle:false, controls:2, steerHelp:true, line:true (false on a computer), sound:0..1, units:"km/h"|"mph", steerSide:"left"|"right", quality }` saved in localStorage (try/catch).
 `createAudio() -> { unlock() (call from a tap), frame(race, dt, camMode), ui(name), setVolume(v), suspend(), resume() }`. All sound made in code with WebAudio.
+
+## Help and goals (js/line.js, js/medals.js, js/ghost.js, js/gaps.js)
+All sums run in Node; only `createLine` and `haunt` need three.js.
+`line.js`: the racing line on the road, one draw call. `lineGuide(track, spec) -> { v, peak, kind }` is the speed to aim for with a margin (`MARGIN`), `warn(guide, i, speed, pull, ahead)` how hard a point warns: 0 green, 1 amber (ease off), 2 red (brake). The shader does the same sum as `warn()`: change both together. `lineBot` in `test/sim/bot.mjs` drives by the colours alone, and `npm test` wants clean laps from it.
+`medals.js`: `goals(track, spec) -> [{ id, name, time }]` bronze, silver, gold, as multiples of the car's ideal lap, so tuning a car moves its goals; `medal(time, goals) -> 0..3`. Medals are never saved: they follow from the record.
+`ghost.js`: `createRecorder()` with `step(car)` after every race step; `.lap` is the last whole lap, ten samples a second, about 8 KB. `createReplay(lap)` with `at(seconds)` and `pose`; `haunt(model)` makes a car model see-through. Saved per car and track under `garage-gp-ghost/<track>/<car>` and shown only while its `time` equals the record in `garage-gp-best`. It never touches another car.
+`gaps.js`: `createGaps(race)` with `update()` every frame and `between(ahead, behind)` in seconds, from the time each car passed markers 20 m apart. The phone shows the cars in front and behind; the PC version has its own standings.
 
 ## Shell (js/main.js, index.html) — owned by the orchestrator
 Renderer, loop (fixed 1/120 steps, max 8 per frame), scene switching, wiring. Exposes `window.__game = {race, renderer, ui, ...}` for tests.

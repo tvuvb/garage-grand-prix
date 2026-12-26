@@ -46,7 +46,32 @@ const path = require("path"), assert = require("node:assert/strict");
     assert(!live.hidden && live.label === "To best" && Math.abs(Number(live.value) - 1) < .1);
     await start("gt3rs");
     assert.equal((await sample(9)).hidden, true, "records stay separate for each car");
+
+    // the garage shows the record and the medals
+    const garage = async () => { await page.goto(server.url); await page.waitForFunction(() => window.__game?.mode === "menu" && !document.querySelector(".record").hidden, null, { timeout: 90000 }); return page.evaluate(() => { const r = document.querySelector(".record"); return { best: r.querySelector("p b").textContent, won: r.querySelectorAll(".won").length, all: r.querySelectorAll("li").length }; }); };
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("garage-gp")); localStorage.setItem("garage-gp", JSON.stringify({ ...s, car: "one1", track: "monza" })); });
+    assert.deepEqual(await garage(), { best: "1:29.00", won: 3, all: 3 }, "the garage shows the record and its medals");
+
+    // A whole lap, driven by the computer through the game's own loop, leaves a medal and a ghost. A tick covers many steps so that it takes seconds.
+    await page.evaluate(() => localStorage.removeItem("garage-gp-best")); await page.evaluate(() => localStorage.setItem("garage-gp-best", "{}"));
+    await start("gt3rs");
+    assert.equal(await page.evaluate(() => __game.ghost), null, "no ghost before there is a record");
+    assert.match(await page.evaluate(() => document.querySelector(".goal").textContent), /^Bronze/);
+    await page.evaluate(async () => {
+      const { createDriver, driveAI } = await import("./js/ai.js"), r = __game.race, D = createDriver(r.player, r.track, Math.random, { pace: .92, throttle: 1, err: 0, spread: 0 }); D.form = 1; D.bias = 0;
+      const step = r.step; r.step = dt => step(dt, driveAI(D, r.cars, dt, { go: true }));
+      const { __game: g } = window; window.toast = []; new MutationObserver(() => window.toast.push(document.querySelector(".toast").textContent)).observe(document.querySelector(".toast"), { childList: true });
+      g.renderer.render = () => {};                                       // nothing to look at: leave the time to the driving
+    });
+    await page.evaluate(() => { window.hurry = setInterval(() => { for (let i = 0; i < 40; i++) __game.tick(1 / 30); }, 0); });
+    await page.waitForFunction(() => __game.race.player.lap > 1, null, { timeout: 60000 }); await page.evaluate(() => clearInterval(window.hurry));
+    const after = await page.evaluate(() => ({ toast: window.toast, best: JSON.parse(localStorage.getItem("garage-gp-best"))["monza/gt3rs"], ghost: JSON.parse(localStorage.getItem("garage-gp-ghost/monza/gt3rs")), playing: __game.replay?.time }));
+    assert(after.toast.includes("Silver medal"), "a silver lap says so: " + after.toast); assert.equal(after.ghost.time, after.best); assert.equal(after.playing, after.best, "the new ghost drives at once");
+    await start("gt3rs"); assert.equal(await page.evaluate(() => __game.replay?.time), after.best, "the ghost is there next time");
+    await page.evaluate(() => { const b = JSON.parse(localStorage.getItem("garage-gp-best")); b["monza/gt3rs"] -= 1; localStorage.setItem("garage-gp-best", JSON.stringify(b)); });
+    await start("gt3rs"); assert.equal(await page.evaluate(() => __game.replay), null, "a ghost that is not the record stays away");
     assert.deepEqual(errors, []);
+    console.log("ok  records and medals in the garage, a medal and a ghost from a driven lap, and the ghost only with its record");
     console.log("ok  saved best, missing splits, improved record, live comparison after reload and separate cars");
   } finally {
     await browser.close(); server.close();
