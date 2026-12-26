@@ -10,10 +10,13 @@ import { createAudio, ENGINES } from "./audio.js";
 import { createScenery } from "./scenery.js";
 import { createEffects } from "./effects.js";
 import { loadModels, hasModels, addCar, createCarModel, createShowroom } from "./carmodel.js";
+import { createLine } from "./line.js";
+import { goals, medal, MEDALS } from "./medals.js";
+import { createRecorder, createReplay, haunt } from "./ghost.js";
 import { PC } from "./pc/detect.js";
 
 const THREE = window.THREE, STEP = 1 / 120, KEY = "garage-gp";
-const DEFAULTS = { camera: "chase", autoThrottle: false, controls: 2, steerHelp: true, driftButton: false, sound: 0.7, units: "km/h", steerSide: "left", quality: 1, car: "one1", track: "monza" };
+const DEFAULTS = { camera: "chase", autoThrottle: false, controls: 2, steerHelp: true, driftButton: false, line: !PC, sound: 0.7, units: "km/h", steerSide: "left", quality: 1, car: "one1", track: "monza" };
 const load = () => { try { return Object.assign({}, DEFAULTS, upgrade(JSON.parse(localStorage.getItem(KEY) || "{}"))); } catch { return { ...DEFAULTS }; } };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private mode: settings last for this visit */ } };
 const settings = load();
@@ -23,6 +26,10 @@ if (!bests || typeof bests !== "object" || Array.isArray(bests)) bests = {};
 for (const c of CARS) if (bests[c.id]) { bests["monza/" + c.id] ??= bests[c.id]; delete bests[c.id]; }      // saved when Monza was the only track
 const bestKey = o => o.trackId + "/" + o.carId;
 const saveBests = () => { try { localStorage.setItem(KEY + "-best", JSON.stringify(bests)); } catch { /* not kept */ } };
+// the lap behind each record, for the ghost: one entry each, so saving one never rewrites the rest. Only used while it matches the record.
+const ghostKey = o => KEY + "-ghost/" + bestKey(o);
+const saveGhost = (o, lap) => { try { localStorage.setItem(ghostKey(o), JSON.stringify(lap)); } catch { /* no room: the record still counts, without a ghost */ } };
+const loadGhost = o => { try { const g = JSON.parse(localStorage.getItem(ghostKey(o)) || "null"); return g && g.time === bests[bestKey(o)] ? createReplay(g) : null; } catch { return null; } };
 const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const knownCar = () => { if (!CARS.some(c => c.id === settings.car)) settings.car = CARS[0].id; };
 if (!PC) knownCar();                                                             // a computer first adds its own cars, in boot()
@@ -33,6 +40,7 @@ const canvas = document.getElementById("view"), root = document.getElementById("
 let track = getTrack(settings.track); const audio = createAudio();
 let renderer, showroom, scene, camera, rig, scenery, effects, input, ui;
 let mode = "loading", race = null, models = [], opts = null, clock = 0, last = 0, lights = -1, resultsAt = 0, hinted = false;
+let line = null, recorder = null, replay = null, ghost = null;                              // racing line on the road; time trial: this lap, the best lap, its car
 let W = 0, H = 0, ratio = 0, picture = null, hud = null;                                       // picture: the PC version's full-screen effects, null on a phone
 
 // On a computer Graphics has a third step, Ultra (2), and starts there.
@@ -75,7 +83,11 @@ function watchSpeed(raw) {
 const view = { look: 0, aspect: 1 };
 
 /* ── race ── */
-function clearRace() { for (const m of models) { scene.remove(m.group); m.dispose(); } models = []; race = null; effects.clear(); }
+function clearRace() { for (const m of models) { scene.remove(m.group); m.dispose(); } models = []; race = null; recorder = replay = null; dropGhost(); dropLine(); effects.clear(); }
+function dropLine() { if (line) { scene.remove(line.mesh); line.dispose(); line = null; } }
+function dropGhost() { if (ghost) { scene.remove(ghost.group); ghost.dispose(); ghost = null; } }
+function showLine() { dropLine(); if (race && settings.line) { line = createLine(track, race.player.spec); line.update(race.player, 0); scene.add(line.mesh); } }
+function showGhost() { replay = loadGhost(opts); if (replay && !ghost) { ghost = haunt(createCarModel(opts.carId, { lod: "lo" })); scene.add(ghost.group); } }
 async function startRace(o) {
   o = { ...o, trackId: trackData(o.trackId || settings.track).id };
   if (o.trackId !== track.id) {                                                    // another circuit: build it behind the loading screen
@@ -90,12 +102,13 @@ async function startRace(o) {
   race = next;
   models = race.cars.map(c => { const m = createCarModel(c.id, { lod: c.isPlayer || ultra() ? "hi" : "lo" }); scene.add(m.group); return m; });
   if (picture && ultra()) { picture.dress(scenery, track); models.forEach((m, i) => picture.adopt(m, race.cars[i] === race.player)); }
+  showLine(); if (o.mode === "trial") { recorder = createRecorder(); showGhost(); }
   setCamera(settings.camera); rig.snap(race.player);
   renderer.compile(scene, camera); for (const m of old) { scene.remove(m.group); m.dispose(); }
   const record = o.mode === "trial" ? bests[bestKey(o)] : 0;
   if (Number.isFinite(record) && record > 0) race.player.bestLap = record;
   lights = -1; resultsAt = 0; hinted = false; mode = "race";
-  ui.show("race", { race, mode: o.mode, laps: o.laps, splits: record && bests[bestKey(o) + "/splits"] });
+  ui.show("race", { race, mode: o.mode, laps: o.laps, splits: record && bests[bestKey(o) + "/splits"], goals: o.mode === "trial" ? goals(track, race.player.spec) : [] });
   input.setEnabled(true); audio.resume();
   if (document.hidden) pause();
 }
@@ -114,6 +127,7 @@ function applySetting(key, value) {
   if (key === "sound") audio.setVolume(value);
   if (key === "camera") setCamera(value);
   if (key === "quality") { if (picture) picture.level = 3; ratio = maxRatio(); resize(true); buildWorld(); }
+  if (key === "line") showLine();
   if (race && (key === "autoThrottle" || key === "steerHelp")) race.assists[key] = value;
 }
 function buildWorld() {
@@ -128,14 +142,18 @@ function handleEvents() {
     else if (e.type === "count") { if (e.n === 0) ui.flash("Go!", "go"); audio.ui(e.n ? "count" : "go"); }
     else if (e.type === "lap" && e.car === race.player) {
       const trial = opts.mode === "trial", beat = e.best && (e.lap > 1 || bests[bestKey(opts)]);
+      let won = 0;
       if (trial && e.best) {
         // Keep the numeric record readable by older builds. Save both in one storage write.
-        const key = bestKey(opts);
+        const key = bestKey(opts), list = goals(track, e.car.spec), before = medal(bests[key], list), now = medal(e.time, list);
+        if (now > before) won = now;
         bests[key] = e.time;
         bests[key + "/splits"] = ui.bestSplits();
         saveBests();
+        if (recorder?.lap?.time === e.time) { saveGhost(opts, recorder.lap); showGhost(); } else replay = null;
       }
-      if (!trial && e.lap === opts.laps - 1) ui.flash(beat && e.lap > 1 ? "Final lap, and your best yet" : "Final lap", "final"); else if (trial ? beat : e.best && e.lap > 1) ui.flash("Best lap", "best");
+      if (won) ui.flash(MEDALS[won - 1][1] + " medal", "medal " + MEDALS[won - 1][0]);
+      else if (!trial && e.lap === opts.laps - 1) ui.flash(beat && e.lap > 1 ? "Final lap, and your best yet" : "Final lap", "final"); else if (trial ? beat : e.best && e.lap > 1) ui.flash("Best lap", "best");
       audio.ui("lap");
     }
     else if (e.type === "finish" && e.car === race.player) { resultsAt = race.time + 2.5; ui.flash(e.position === 1 ? "You won!" : "Finished", "finish"); audio.ui("finish"); }
@@ -155,11 +173,12 @@ function frame(ms) {
 }
 function tick(dt) {
   const c = input.read(dt, race.player.speed);
-  const n = Math.max(1, Math.round(dt / STEP)); for (let i = 0; i < n; i++) race.step(dt / n, c);   // whole frame, so the picture never judders
+  const n = Math.max(1, Math.round(dt / STEP)); for (let i = 0; i < n; i++) { race.step(dt / n, c); recorder?.step(race.player); }   // whole frame, so the picture never judders
   const cars = race.cars; for (let i = 0; i < cars.length; i++) models[i].update(cars[i], dt);
   view.look = c.look; rig.update(race.player, dt, view);
   const on = race.phase === "countdown" ? Math.min(5, Math.floor((3 - race.countdown) / 0.6) + 1) : 0;
   if (on !== lights) scenery.setLights(lights = on);
+  line?.update(race.player, dt); ghost?.show(replay && race.player.sim.running && replay.at(race.player.lapTime) ? replay.pose : null, dt, camera, race.player);
   scenery.update(camera, clock); effects.update(race, dt, camera);
   audio.frame(race, dt, rig.mode); ui.frame(race, dt); hud?.frame(race, dt, c);
   handleEvents(); race.events.length = 0;
@@ -177,6 +196,7 @@ async function boot() {
   ui = createUI(root, { cars: CARS, tracks: TRACKS, settings, on: {
     select: id => { settings.car = id; save(); showroom?.setCar(id); audio.ui("tick"); },
     start: o => { audio.unlock(); startRace(o).catch(failed); }, pause, resume, restart: () => startRace(opts).catch(failed), quit, setting: applySetting,
+    record: (carId, trackId) => ({ time: bests[trackId + "/" + carId] || 0, goals: goals(getTrack(trackId), CARS.find(c => c.id === carId)) }),
     camera: nextCamera, reset: () => race?.resetCar(race.player) } });
   ui.show("loading");
   try {
@@ -193,6 +213,7 @@ async function boot() {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(60, 1, 0.1, 2500); rig = createCameraRig(camera);
   scene.environment = showroom.scene.environment || null;
   buildWorld(); ui.progress(0.85, "Warming the tyres"); await wait();
+  goals(track, CARS.find(c => c.id === settings.car));                             // works out the racing line now, not on the first tap in the garage
   if (PC) hud = (await import("./pc/hud.js")).createHud(root);
   if (PC) picture = (await import("./pc/render.js")).createPicture(renderer);
   effects = createEffects(track, { streaks: !picture }); scene.add(effects.group);
@@ -208,5 +229,5 @@ canvas.addEventListener("webglcontextrestored", () => setTimeout(() => {   // af
 }, 0));
 
 function failed(e) { console.error(e); ui?.show("loading", { error: "Something went wrong while loading. Close the game and open it again." }); }
-window.__game = { get race() { return race; }, get renderer() { return renderer; }, get camera() { return camera; }, get scene() { return scene; }, get mode() { return mode; }, get rig() { return rig; }, settings, startRace, get track() { return track; }, get picture() { return picture; }, setCamera, applySetting, CARS };
+window.__game = { get race() { return race; }, get renderer() { return renderer; }, get camera() { return camera; }, get scene() { return scene; }, get mode() { return mode; }, get rig() { return rig; }, settings, startRace, get track() { return track; }, get picture() { return picture; }, get line() { return line; }, get ghost() { return ghost; }, get replay() { return replay; }, tick, setCamera, applySetting, CARS };
 boot().catch(failed);

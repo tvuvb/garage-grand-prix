@@ -25,7 +25,7 @@ const SIZES = [[844, 390, "0px 47px 21px 47px"], [390, 844, "47px 0px 34px 0px"]
           if ((e.tagName === "BUTTON") && !e.closest(".dots") && (r.width < 43.5 || r.height < 43.5)) out.push(`small target ${r.width.toFixed()}x${r.height.toFixed()}: ${name}`);
           if (e.matches(".card, .panel, .setup, .facts dd") && (e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2) && e.clientHeight) out.push("clipped: " + name + ` ${e.scrollWidth}/${e.clientWidth} ${e.scrollHeight}/${e.clientHeight}`);
         }
-        const groups = [".card", ".setup", ".stage header", ".arrow.prev", ".arrow.next", ".dots", ".tl", ".map", ".dash", ".keys", ".pad.brake", ".pad.drift", ".pad.gas", ".tip.steer", ".tip.brake", ".coach .go"]
+        const groups = [".card", ".setup", ".stage header", ".arrow.prev", ".arrow.next", ".dots", ".record", ".tl", ".map", ".dash", ".keys", ".pad.brake", ".pad.drift", ".pad.gas", ".tip.steer", ".tip.brake", ".coach .go"]
           .flatMap(s => [...document.querySelectorAll(s)].filter(e => seen(e) && (document.querySelector(".coach").hidden || e.closest(".coach")) && !(e.closest(".ghost") && document.querySelector(".coach").hidden) && !(document.body.dataset.screen === "settings") ).map(e => [s, e.getBoundingClientRect()])).filter(([, r]) => r.width);
         for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
           const [a, p] = groups[i], [b, q] = groups[j], x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
@@ -46,6 +46,7 @@ const SIZES = [[844, 390, "0px 47px 21px 47px"], [390, 844, "47px 0px 34px 0px"]
     await page.evaluate(() => { T.drive(); T.ui.flash("Final lap", "final"); }); await shot("07-race");
     await page.evaluate(() => { T.drive({ wrongWay: true, speed: 12, gear: 2, rpm: .3, draft: 0 }); T.ui.flash("", "final"); }); await shot("08-wrongway");
     await page.evaluate(() => { T.drive(); T.ui.flash("Best lap", "best"); T.ui.flash("", "wrongway"); document.querySelector('[data-k="pause"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 9, pointerType: "touch" })); }); await shot("09-pause");
+    await page.evaluate(() => { T.on.start({ carId: "one1", mode: "trial", laps: 999 }); T.drive({ bestLap: 103.21 }); T.ui.flash("Silver medal", "medal silver"); }); await shot("09-trial");
     await page.evaluate(() => T.results()); await shot("10-results");
     await ctx.close();
   }

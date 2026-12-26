@@ -12,6 +12,12 @@ An arcade racing game for iPhone that works offline. Five cars from a die-cast c
 
 After that it also starts in airplane mode.
 
+## Get faster
+
+- The **racing line** on the road tells you what to do: brake where it is red, ease off where it is amber, go where it is green. It fits the car you drive and the speed you are doing. Turn it off in Settings.
+- **Time trial** has bronze, silver and gold times for every car on every track. The garage shows your best lap and your medals.
+- Your best lap comes back as a **ghost car** to race against. It starts with the first record you set from now on.
+
 ## Play it on a computer
 
 Open the same link in Chrome, Edge or Firefox. The PC version starts by itself: **Ultra** graphics (sun shadows, glow, motion blur, a mirror in the driver's view), a bigger race display and keyboard, gamepad or wheel. If it isn't smooth, choose High or Light under Graphics in Settings.

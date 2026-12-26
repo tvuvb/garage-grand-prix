@@ -2,6 +2,8 @@
 import { point, rect, turned } from "./stage.js";
 import { PC } from "./pc/detect.js";
 import { CLASSES } from "./cars.js";
+import { medal } from "./medals.js";
+import { createGaps } from "./gaps.js";
 const MENU_KEY = "garage-gp-menu";
 const MODES = [["race", "Race"], ["trial", "Time trial"]], LAPS = [[1, "1"], [3, "3"], [5, "5"]], LEVELS = [[0, "Easy"], [1, "Fair"], [2, "Hard"]];
 const STATS = [["speed", "Speed"], ["accel", "Acceleration"], ["grip", "Grip"], ["brakes", "Brakes"], ["drift", "Drift"]];
@@ -13,7 +15,8 @@ const SETTINGS = [
   ["steerSide", "Steering side", [["left", "Left"], ["right", "Right"]]],
   ["sound", "Sound volume", "range"],
   ["units", "Speed in", [["km/h", "km/h"], ["mph", "mph"]]],
-  ["quality", "Graphics", [...(PC ? [[2, "Ultra"]] : []), [1, "High"], [0, "Light"]]]
+  ["quality", "Graphics", [...(PC ? [[2, "Ultra"]] : []), [1, "High"], [0, "Light"]]],
+  ["line", "Racing line", null]
 ].filter(([k]) => !PC || k !== "driftButton" && k !== "steerSide");                      // those two are for thumbs
 const SHORTCUTS = PC ? `<p class="shortcuts"><kbd>↑ ↓ ← →</kbd> or <kbd>W A S D</kbd> drive, <kbd>Space</kbd> handbrake, <kbd>C</kbd> camera, <kbd>B</kbd> look back, <kbd>R</kbd> back on track, <kbd>Esc</kbd> pause</p>` : "";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -56,6 +59,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
     <div class="stage">
       <header><button type="button" class="round" data-act="settings" aria-label="Settings">${GEAR}</button><h1>Garage Grand Prix<small></small></h1></header>
       <div class="offline" hidden><span role="status"></span><button type="button" hidden>Retry</button></div>
+      <div class="record" hidden><p><span>Best lap</span><b></b></p><ol></ol></div>
       <button type="button" class="round arrow prev" data-act="prev" aria-label="Previous car">${ARROW("M15 4l-8 8 8 8")}</button>
       <button type="button" class="round arrow next" data-act="next" aria-label="Next car">${ARROW("M9 4l8 8-8 8")}</button>
       ${classes.length > 1 ? `<div class="seg classes" role="radiogroup" aria-label="Class">${classes.map(([k, t]) => `<button type="button" role="radio" data-class="${k}">${t}</button>`).join("")}</div>` : ""}
@@ -80,7 +84,8 @@ export function createUI(root, { cars, tracks, settings, on }) {
 
   <section class="screen race" data-screen="race" hidden>
     <div class="hud tl"><div class="standing"><p class="pos"><span>Position</span><b></b></p><p class="lap"><span>Lap</span><b></b></p></div>
-      <div class="times"><p><span>Time</span><b class="now"></b></p><p><span>Best</span><b class="best"></b></p><p class="delta"><span></span><b></b></p></div></div>
+      <div class="times"><p><span>Time</span><b class="now"></b></p><p><span>Best</span><b class="best"></b></p><p class="goal" hidden><span></span><b></b></p><p class="delta"><span></span><b></b></p></div>
+      ${PC ? "" : `<div class="gaps" hidden><p class="up"><i>▲</i><span></span><b></b></p><p class="down"><i>▼</i><span></span><b></b></p></div>`}</div>
     <div class="hud map"></div>
     <div class="hud dash"><div class="revs"><i></i></div><p><b class="speed">0</b><span class="unit"></span></p><p class="gear"><span>Gear</span><b>N</b></p>
       <div class="draft"><span>Slipstream</span><i></i></div></div>
@@ -155,12 +160,25 @@ export function createUI(root, { cars, tracks, settings, on }) {
     card.querySelector(".blurb").textContent = c.blurb || "";
     bars.forEach(b => { b.style.transform = `scaleX(${Math.max(0.03, Math.min(1, c.bars?.[b.dataset.stat] ?? 0))})`; });
     const f = c.facts || {};
+    showRecord();
     [`${f.power_hp?.toLocaleString("en-GB")} hp`, `${f.weight_kg?.toLocaleString("en-GB")} kg`, `${f.est?.includes("zeroTo100") ? "~" : ""}${f.zeroTo100} s`,
       mph ? `${Math.round(f.top_kmh / 1.609344)} mph` : `${f.top_kmh} km/h`].forEach((t, i) => { facts[i].textContent = t; });
     const mine = cars.map((q, i) => i).filter(i => classes.length < 2 || cars[i].cls === c.cls), at = mine.indexOf(index);      // the dots are this class's cars,
     const from = Math.max(0, Math.min(at - 3, mine.length - 7)), seen = mine.slice(from, from + 7);                             // at most seven of them, moving along with the choice
     dots.forEach((d, i) => { d.setAttribute("aria-current", i === index); d.style.display = seen.includes(i) ? "" : "none"; });
     $$("[data-class]").forEach(b => { const is = b.dataset.class === c.cls; b.setAttribute("aria-checked", is); b.tabIndex = is ? 0 : -1; });
+  }
+  // Best time trial lap of this car on this track, and the medals. Worked out just after the tap, so the choice itself shows at once.
+  const recordBox = $(".record"); let recordTimer = 0;
+  function showRecord() {
+    clearTimeout(recordTimer); if (!on.record) return;
+    recordTimer = setTimeout(() => {
+      if (screen !== "menu") return;
+      const { time, goals } = on.record(cars[index].id, settings.track), won = medal(time, goals), name = tracks.find(t => t.id === settings.track)?.name || "";
+      recordBox.querySelector("p span").textContent = time > 0 ? `Best lap, ${name}` : `No lap yet, ${name}`; recordBox.querySelector("p b").textContent = lapClock(time);
+      recordBox.querySelector("ol").innerHTML = goals.map((g, i) => `<li class="${g.id}${i < won ? " won" : ""}${i === Math.min(won, 2) ? " next" : ""}" aria-label="${g.name}, ${lapClock(g.time, 1)}${i < won ? ", won" : ""}"><i></i>${lapClock(g.time, 1)}</li>`).join("");
+      recordBox.hidden = false;
+    }, 40);
   }
   function pick(i) {
     const n = (i + cars.length) % cars.length; if (n === index) return;
@@ -194,7 +212,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
     coach.querySelector(".how").textContent = auto ? "Press, then slide up to brake harder." : "Works the same. Slide across to swap pedals.";
     coach.querySelector(".slide").textContent = auto ? "Slide onto it from Brake." : "Keep sliding up from either pedal.";
   }
-  function change(key, value) { settings[key] = value; checks(); on.setting?.(key, value); }
+  function change(key, value) { settings[key] = value; checks(); on.setting?.(key, value); if (key === "track") showRecord(); }
 
   function start() {
     if (touchy && !PC && !stored.coached3) { coach.hidden = false; coach.querySelector(".go").focus({ preventScroll: true }); return; }
@@ -263,7 +281,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
 
   /* ── race display ── */
   const el = {
-    pos: $(".pos b"), posBox: $(".pos"), lap: $(".lap b"), now: $(".now"), best: $(".times .best"), delta: $(".delta"), deltaLabel: $(".delta span"), deltaVal: $(".delta b"),
+    pos: $(".pos b"), posBox: $(".pos"), lap: $(".lap b"), now: $(".now"), best: $(".times .best"), goal: $(".goal"), gaps: $(".gaps"), delta: $(".delta"), deltaLabel: $(".delta span"), deltaVal: $(".delta b"),
     speed: $(".speed"), unit: $(".unit"), gear: $(".gear b"), revs: $(".revs i"), draft: $(".draft"), draftBar: $(".draft i"),
     lights: $(".lights"), lamps: $$(".lights i"), count: $(".lights b"), toast: $(".toast"), wrong: $(".wrongway"), map: $(".map")
   };
@@ -271,7 +289,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
   const changed = (key, v) => { if (cache.get(key) === v) return false; cache.set(key, v); return true; };
   const text = (node, v) => { if (changed(node, v)) node.textContent = v; };
 
-  let dots2 = [], mapScale = null, info = { mode: "race", laps: 3 }, toastTimer = 0;
+  let gaps = null, gapsAt = 0, goals = [], dots2 = [], mapScale = null, info = { mode: "race", laps: 3 }, toastTimer = 0;
   const BIN = 40, trace = { cur: [], best: [], lap: 0, bin: -1, time: Infinity };
 
   function buildMap(race) {
@@ -296,6 +314,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
     trace.time = info.mode === "trial" && race?.player.bestLap > 0 ? race.player.bestLap : Infinity;
     const splits = data.splits;
     trace.best = splits?.time === trace.time && splits.bin === BIN && Array.isArray(splits.values) ? splits.values : [];
+    goals = data.goals || []; gaps = el.gaps && race?.cars.length > 1 && race.track.length ? createGaps(race) : null; gapsAt = 0; if (el.gaps) el.gaps.hidden = true;
     el.delta.hidden = true; el.toast.textContent = ""; el.toast.className = "toast"; el.wrong.hidden = true; el.lights.hidden = true;
     screens.race.classList.toggle("trial", info.mode === "trial");
     if (race) {
@@ -349,7 +368,11 @@ export function createUI(root, { cars, tracks, settings, on }) {
     const running = race.phase === "racing" || race.phase === "finished";
     text(el.now, lapClock(running ? (p.finished ? p.lastLap : p.lapTime) : 0, 1));
     text(el.best, lapClock(p.bestLap));
+    if (changed("goalFor", p.bestLap)) {                                       // time trial: the next medal to go for
+      const g = goals[medal(p.bestLap, goals)]; el.goal.hidden = !g; if (g) { text(el.goal.children[0], g.name); text(el.goal.children[1], lapClock(g.time, 1)); el.goal.className = "goal " + g.id; }
+    }
     if (running && !p.finished) delta(p);
+    if (gaps) { gaps.update(); if (Math.abs(race.time - gapsAt) >= 0.25) { gapsAt = race.time; showGaps(race, p); } }
     const count = race.phase === "countdown" ? Math.ceil(race.countdown) : 0;
     if (changed("count", count)) { el.lights.hidden = !count; el.count.textContent = count || ""; }
     const lamps = count ? Math.min(5, Math.floor((3 - race.countdown) / 0.6) + 1) : 0;          // same timing as the start gantry
@@ -359,6 +382,19 @@ export function createUI(root, { cars, tracks, settings, on }) {
       const x = Math.round(((d.car.x - mapScale.x0) * mapScale.k + 7) * 2) / 2, y = Math.round(((d.car.z - mapScale.z0) * mapScale.k + 7) * 2) / 2;
       if (x !== d.x || y !== d.y) { d.x = x; d.y = y; d.node.setAttribute("transform", `translate(${x} ${y})`); }
     }
+  }
+
+  // seconds to the cars in front and behind, four times a second
+  function showGaps(race, p) {
+    const at = race.order.indexOf(p), on = race.phase === "racing" && !p.finished && race.time > 3;
+    if (changed("gaps", on)) el.gaps.hidden = !on;
+    if (!on) return;
+    [race.order[at - 1], race.order[at + 1]].forEach((c, i) => {
+      const row = el.gaps.children[i], show = !!c && !c.finished; if (changed(row, show)) row.hidden = !show;
+      if (!show) return;
+      const t = i ? gaps.between(p, c) : gaps.between(c, p);
+      text(row.children[1], c.spec.short); text(row.children[2], t > 99 ? "1 min +" : t.toFixed(1));
+    });
   }
 
   function flash(msg, kind = "info") {

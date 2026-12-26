@@ -39,6 +39,9 @@ async function drive(browser, url, { track, width, height }) {
     ok(fast.throttle > 0.95, "sliding up on Throttle gives full power");
     ok(fast.speed > 15 && fast.dist - grid.dist > 20, `and the car pulls away (${Math.round(fast.speed * 3.6)} km/h)`);
     const drawn = await page.evaluate(() => { const r = __game.renderer.info.render; return { calls: r.calls, triangles: r.triangles }; });
+    const help = await page.evaluate(() => { const g = document.querySelector(".gaps"); return { line: !!__game.line?.mesh.visible, gaps: !g.hidden && [...g.children].some(p => !p.hidden && /\d\.\d$/.test(p.textContent)) }; });
+    ok(help.line, "the racing line is on the road");
+    ok(help.gaps, "the gap to the nearest car is shown in seconds");
     ok(drawn.calls > 10 && drawn.triangles > 10000, `the race is drawn (${drawn.triangles} triangles)`);
     fs.mkdirSync(OUT, { recursive: true }); await page.screenshot({ path: path.join(OUT, `drive-${track}.png`) });
 

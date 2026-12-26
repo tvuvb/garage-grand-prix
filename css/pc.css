@@ -65,5 +65,6 @@
 .gp.land.w700 .classes button { padding: 0 10px; }
 .big .classes { zoom: 1.2; }
 .setup.trial .rivals { display: none; }
+.pc .record { bottom: 132px; }
 .pc .big .stats div { height: 24px; }
 .pc .big .card .blurb { margin: 10px 0; }

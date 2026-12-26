@@ -47,14 +47,15 @@ export function racingLine(T) {
 const traction = (P, v) => P.muX * (G + P.df * v * v) * (P.front > 0 ? 1 : Math.min(1, (1 - P.wf) / (1 - P.muX * P.hl)));
 
 // Fastest speed at every point of the line for this car: cornering limit, then what the brakes and the engine can do in between.
-export function speedProfile(T, spec) {
+// ease = how much of the cornering speed and the brakes to use (the racing line on the road leaves a margin).
+export function speedProfile(T, spec, ease = { corner: 1, brake: .9 }) {
   const P = prepare(spec), L = racingLine(T), n = T.n, v = new Float64Array(n), a = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    const k = abs(L.k[i]) + 1e-6, mu = P.mu * TUNE.grip * .97, q = k - mu * P.df; v[i] = Math.min(P.top, q > 0 ? Math.sqrt(mu * G / q) : 1e3);
+    const k = abs(L.k[i]) + 1e-6, mu = P.mu * TUNE.grip * .97, q = k - mu * P.df; v[i] = Math.min(P.top, q > 0 ? Math.sqrt(mu * G / q) * ease.corner : 1e3);
   }
   const rest = (u, k) => Math.sqrt(Math.max(0, 1 - Math.min(1, u * u * k / sideGrip(P, u)) ** 2));       // grip left over from cornering
   for (let lap = 0; lap < 2; lap++) for (let i = n - 1; i >= 0; i--) {
-    const w = v[(i + 1) % n], dec = brakeGrip(P, w) * .9 * (.25 + .75 * rest(w, abs(L.k[i]))); v[i] = Math.min(v[i], Math.sqrt(w * w + 2 * dec * T.step));
+    const w = v[(i + 1) % n], dec = brakeGrip(P, w) * ease.brake * (.25 + .75 * rest(w, abs(L.k[i]))); v[i] = Math.min(v[i], Math.sqrt(w * w + 2 * dec * T.step));
   }
   for (let lap = 0; lap < 2; lap++) for (let i = 0; i < n; i++) {
     const w = v[(i + n - 1) % n], pull = Math.min(driveForce(P, w), traction(P, w)) * (.3 + .7 * rest(w, abs(L.k[i]))) - P.cd * w * w; v[(i)] = Math.min(v[i], Math.sqrt(Math.max(1, w * w + 2 * Math.max(pull, 0) * T.step)));

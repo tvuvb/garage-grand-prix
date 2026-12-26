@@ -1,6 +1,7 @@
 // A stand-in for a person on a phone: automatic throttle, on/off-ish brake, coarse thumb with 100 ms delay, noise and imperfect judgement.
 import { TUNE, sideGrip, brakeGrip } from "../../js/physics.js";
 import { racingLine } from "../../js/ai.js";
+import { lineGuide, warn, pullNow } from "../../js/line.js";
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export function phoneBot(T, rnd, { delay = .1, noise = .08, care = .82, lineUse = .7, gain = .95, far = .55 } = {}) {
   const q = [], out = { steer: 0, throttle: 0, brake: 0, handbrake: 0 }, p = {}, L = racingLine(T); let t = 0, next = 0, st = 0, br = 0, wob = 0, judge = 1, corner = false;
@@ -25,5 +26,18 @@ export function phoneBot(T, rnd, { delay = .1, noise = .08, care = .82, lineUse 
     }
     while (q.length && q[0][0] <= t) { const e = q.shift(); out.steer = e[1]; out.brake = e[2]; }
     return out;
+  };
+}
+
+// Somebody who only watches the colours of the racing line: brakes on red, lifts on amber, otherwise full throttle (less with the thumb at full lock).
+// Steers like phoneBot. Sees a colour .15 s late.
+export function lineBot(T, spec, rnd) {
+  const steer = phoneBot(T, rnd, { lineUse: .85 }), G = lineGuide(T, spec), late = [], out = { steer: 0, throttle: 0, brake: 0, handbrake: 0 }; let on = 0;
+  return (c, dt) => {
+    const u = c.speed, pull = pullNow(c), look = a => warn(G, (c.track.i + Math.round(a / T.step)) % T.n, u, pull, a); out.steer = steer(c, dt).steer;
+    let red = look(4 + u * .25), amber = 0; if (on) for (let a = 4; a < 4 + u * .6; a += 4) red = Math.max(red, look(a));          // stays on the brake until the road ahead is clear
+    for (let a = 4; a < 6 + u * .35; a += 4) amber = Math.max(amber, look(a));
+    late.push(red > 1.4 ? 1 : 0); if (late.length * dt > .15) on = late.shift();
+    out.brake = on; out.throttle = on || amber > .5 ? 0 : Math.abs(c.steer) > .97 ? .3 : 1; return out;
   };
 }
