@@ -310,4 +310,5 @@ MATS = {**PC_MATS, "paint": dict(c="#9DA1A7", r=.29, m=.72, paint=1, flake=1), "
 if __name__ == "__main__":
     glow = [[x - .02 + MOVE, y, s * z, .13, .08] for x, y, z in ((-2.14, .795, .45), (-2.07, .795, .585), (-1.94, .793, .715)) for s in (1, -1)]
     build("pc/amggt", "Mercedes-AMG GT 63 PRO for the PC version", dict(L=L, W=W, foot=.60, wsX=.84 + MOVE, glow=glow, mats=MATS), bodywork, canopy, extras, wheel,
-        front=FRONT, rear=REAR, hi=(20250, 4150), lo=(6200, 1100, 2500), move=MOVE, clear=True)
+        front=FRONT, rear=REAR, hi=(20250, 4150), lo=(6200, 1100, 2500), move=MOVE, clear=True,
+        phone=dict(hi=(11000, 2400, 8500, 2100), lo=(5600, 800, 1900)))     # the recess round the number plate needs them

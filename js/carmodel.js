@@ -19,7 +19,7 @@ let outdoorEnv = null;
 /* ── sculpted models ── */
 const MODELS = { one1: "./models/one1.js", murcielago: "./models/murcielago.js", p1gtr: "./models/p1gtr.js", amggt: "./models/amggt.js", gt3rs: "./models/gt3rs.js" }, packed = {};
 const DETAILED = PC ? { p1gtr: "./models/pc/p1gtr.js", gt3rs: "./models/pc/gt3rs.js", amggt: "./models/pc/amggt.js", one1: "./models/pc/one1.js", murcielago: "./models/pc/murcielago.js" } : {};     // a computer loads these instead
-const TRIM = PC ? { p1gtr: { near: [0.045, 0.2], far: [0.014, 0.13] }, gt3rs: { near: [-0.02, 0], far: [0, 0] }, amggt: { near: [-0.02, 0], far: [0, 0] }, one1: { near: [-0.02, 0], far: [0, 0] }, murcielago: { near: [-0.02, 0], far: [0, 0] } } : {};     // and their cockpits, to meet the measured body: each door top [this much lower, reaching this much further forward] so no road shows at the corners
+const TRIM = { p1gtr: { near: [0.045, 0.2], far: [0.014, 0.13] }, gt3rs: { near: [-0.02, 0], far: [0, 0] }, amggt: { near: [-0.02, 0], far: [0, 0] }, one1: { near: [-0.02, 0], far: [0, 0] }, murcielago: { near: [-0.02, 0], far: [0, 0] } };     // the cockpits, to meet the measured body: each door top [this much lower, reaching this much further forward] so no road shows at the corners
 // a car that only the PC version has (js/pc/cars.js): call before loadModels()
 export function addCar({ spec: { id }, record, model, trim, cabin }) { RECORDS[id] = record; MODELS[id] = model; TRIM[id] = trim; CABINS[id] = cabin; }
 // if it can't be had, the car built from the garage engine stands in
@@ -197,13 +197,13 @@ const WEAVE = `float ggTone = 1.0;
     diffuseColor.rgb *= 1.0 + 0.16 * h.x * fade;
     normal = normalize(normal + h * 0.07 * fade);
   }
-${PC ? `  if (vAo.w > 0.5) {                                                          // honeycomb mesh, 11 mm cells
+  if (vAo.w > 0.5) {                                                          // honeycomb mesh, 11 mm cells
     vec3 an = abs(vTexN); vec2 q = (an.y >= an.x && an.y >= an.z ? vTexP.xz : an.z >= an.x ? vTexP.xy : vTexP.zy) / 0.011;
     vec2 k = vec2(1.0, 1.7320508), a = mod(q, k) - 0.5 * k, b = mod(q - 0.5 * k, k) - 0.5 * k, c = abs(dot(a, a) < dot(b, b) ? a : b);
     float rib = smoothstep(0.36, 0.42, max(c.x, dot(c, vec2(0.5, 0.8660254)))), fade = 1.0 - smoothstep(0.25, 0.8, px / 0.011);
     diffuseColor.rgb *= mix(1.6, mix(0.12, 5.0, rib), fade); roughnessFactor = mix(roughnessFactor, mix(1.0, 0.4, rib), fade);
   }
-` : ""}}
+}
 `;
 const SHADE = `{
   float so = mix(1.0, vAo.x, 0.85), d = mix(1.0, vAo.x, 0.25);
@@ -401,7 +401,7 @@ export function createCarModel(id, { lod = "hi", env } = {}) {
     mesh(body, v.body, std(false), "body");
     mesh(group, v.wheels, std(true), "wheels");
     for (const geo of v.cover) mesh(body, geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(0xdce8f0).convertSRGBToLinear(), envMap, roughness: 0.05, transparent: true, opacity: 0.16, depthWrite: false }), "cover");
-    if (v.window) mesh(body, v.window, new THREE.MeshStandardMaterial({ color: new THREE.Color(0x0a1116).convertSRGBToLinear(), envMap, roughness: 0.04, envMapIntensity: 1.1, transparent: true, opacity: 0.42, depthWrite: false }), "window");      // PC models only
+    if (v.window) mesh(body, v.window, new THREE.MeshStandardMaterial({ color: new THREE.Color(0x0a1116).convertSRGBToLinear(), envMap, roughness: 0.04, envMapIntensity: 1.1, transparent: true, opacity: 0.42, depthWrite: false }), "window");
     if (hi && v.glow) { const g = mesh(body, v.glow, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), "glow"); g.visible = false; }
     const sh = groundShadow(v.L, v.W);
         group.add(sh); owned.push(sh);

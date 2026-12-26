@@ -234,7 +234,7 @@ for (const [name, assists, dt] of [["steering help off", { steerHelp: false }, D
 // ── sculpted car models (tools/blender/one1.py and the other recipes, packed by carpack.py): checked once the file is there ──
 const detailed = readdirSync(new URL("../../js/models/pc/", import.meta.url)).filter(f => f.endsWith(".js")).map(f => "pc/" + f.slice(0, -3));      // the PC version's own models
 for (const id of ["one1", "murcielago", "p1gtr", "amggt", "gt3rs", ...detailed]) {
-  const [full, light, size] = id.startsWith("pc/") ? [100000, 22000, 900] : [45000, 10000, 700];
+  const [full, light, size] = id.startsWith("pc/") ? [100000, 22000, 900] : [62000, 18000, 700];
   const high = { amggt: 1.36, gt3rs: 1.33, gt500: 1.38, subaru: 1.48 }[id.replace("pc/", "")] || 1.3;      // real heights: the AMG 1.354 m, the 911 with its wing 1.322 m, the GT500 1.38 m, the WRX STI 1.475 m. A taller car gets its own real height here
   const spare = id.startsWith("pc/") ? .10 : .02;                                     // how far a bumper may pass L / 2: Ultra counts 12 cm past it as car (js/pc/render.js)
   const file = new URL(`../../js/models/${id}.js`, import.meta.url); if (!existsSync(file)) continue;

@@ -308,14 +308,18 @@ def view(parts, path):                                             # plain JSON 
     import json; json.dump(out, open(path, "w"))
 
 # ── from the recipe's shapes to the game's file ──
-def build(name, title, head, bodywork, canopy, extras, wheel, front, rear, hi, lo, crease=1, move=0, clear=False, far=None, lone=None):
+PHONE = dict(hi=(11000, 2400, 8500, 2100), lo=(4300, 800, 1900))   # triangles for the phone: right half of the body, the canopy and the parts, one wheel; the same for the light model
+def build(name, title, head, bodywork, canopy, extras, wheel, front, rear, hi, lo, crease=1, move=0, clear=False, far=None, lone=None, phone=PHONE):
     """front, rear: hub x, hub y, hub z, tyre width. hi: triangles for the right half of the body and the canopy. lo: the same and the parts.
     move: slides the finished car along x. crease: above 1 darkens the shade on the paint, so that white cars show their folds.
     clear: the slot "window" is see-through on the player's car (plain glass on the others), and light falls through it onto the cabin.
     far() -> parts for the light model only (the right half); lone() -> the same, not mirrored
+    --phone on the command line writes the phone's version of the same car instead: js/models/<id>.js, with the triangles in `phone`.
     bodywork() -> body, lamp covers, smooth skin; canopy() -> canopy, smooth skin; extras(skins) -> parts, parts for the player's car only, unmirrored parts"""
     import multiprocessing, sys, carpack
     from pathlib import Path
+    small = "--phone" in sys.argv
+    if small: name, title, hi, lo = name.replace("pc/", ""), title.replace("for the PC version", "for the phone"), phone["hi"], phone["lo"]
     b, cover, clean = bodywork(); c, roof = canopy(); ex, fine, one = extras(clean, roof); xtra = far() if far else Mesh(); alone = lone() if lone else Mesh(); print("raw", len(b.T), len(c.T), len(ex.T), len(one.T))
     if move:                                                       # slide the finished car along x, wheels too
         for q in (b, cover, c, ex, fine, one) + ((xtra,) if far else ()) + ((alone,) if lone else ()): q.P = q.P + [move, 0, 0]
@@ -323,7 +327,10 @@ def build(name, title, head, bodywork, canopy, extras, wheel, front, rear, hi, l
     hubs = dict(f=list(front[:3]), r=list(rear[:3])); global _make
     def _make(lod):
         full = lod == "hi"; c.S[c.S == "window"] = "window" if full else "glass"; b.S[b.S == "window"] = "window" if full else "glass"; B, C, X = (simplify(b, hi[0], line=6), simplify(c, hi[1]), Mesh().add(ex).add(fine)) if full else (simplify(b, lo[0], .06, 1.2, .3), simplify(c, lo[1], .06, 1.2, .3), simplify(ex, lo[2], .08, 1.9, -.2).add(xtra)); out = []
-        wf, wr = wheel(front[1], front[3], full), wheel(rear[1], rear[3], full); wh = [shift(wf, *hubs["f"]), shift(wr, *hubs["r"])]
+        if full and small: X = simplify(X, hi[2], .012, .6, .5)
+        wf, wr = wheel(front[1], front[3], full), wheel(rear[1], rear[3], full)
+        if full and small: wf, wr = simplify(wf, hi[3], .008, .6, .5), simplify(wr, hi[3], .008, .6, .5)
+        wh = [shift(wf, *hubs["f"]), shift(wr, *hubs["r"])]
         body = Mesh().add(B).add(C).add(X); solid = [body, flipz(body)] + wh + [flipz(q) for q in wh]; cast = [Mesh(q.P, q.N, q.T[q.S != "window"], q.S[q.S != "window"]) for q in solid] if clear else solid; solo = one if full or not lone else alone; ao = shade([body, solo] + wh, cast + ([one] if clear and full else []))
         seen = np.array([ao[0][t].max() > .02 for t in body.T]); k = np.flatnonzero(~seen); T = body.T[k]
         if len(k) and crease > 1: seen[k] = shade([Mesh(body.P[T].mean(1), body.N[T].sum(1), [])], cast)[0] > .10                       # corners in the dark, but a middle that shows (white cars only: the others stay as they were)
