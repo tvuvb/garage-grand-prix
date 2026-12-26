@@ -4,6 +4,7 @@ import { PC } from "./pc/detect.js";
 import { CLASSES } from "./cars.js";
 import { medal } from "./medals.js";
 import { createGaps } from "./gaps.js";
+import { POINTS, ROUNDS, lapsAt, round, over, standings } from "./cup.js";
 const MENU_KEY = "garage-gp-menu";
 const MODES = [["race", "Race"], ["trial", PC ? "Time trial" : "Trial"]], LAPS = [[1, "1"], [3, "3"], [5, "5"]], LEVELS = [[0, "Easy"], [1, "Fair"], [2, "Hard"]];
 const STATS = [["speed", "Speed"], ["accel", "Acceleration"], ["grip", "Grip"], ["brakes", "Brakes"], ["drift", "Drift"]];
@@ -29,6 +30,7 @@ export const lapClock = (t, places = 2) => {
 const ping = name => dispatchEvent(new CustomEvent("gp:ui", { detail: name }));       // audio.js listens
 const seg = (name, label, options) => `<div class="seg" role="radiogroup" aria-label="${label}" data-seg="${name}">${options.map(([v, t]) => `<button type="button" role="radio" data-v="${v}">${t}</button>`).join("")}</div>`;
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg>';
+const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3.5c0 3 1.5 4.5 4 4.5M17 6h3.5c0 3-1.5 4.5-4 4.5M12 14v4M8 20h8"/></svg>';
 const ARROW = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
 // a car colour that still shows on the white card and on the dark race plates
@@ -80,7 +82,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
         ${tracks.filter(t => !t.variantOf && versions(t.id).length > 1).map(t => `<div class="row version" data-of="${t.id}" hidden>${seg("version", t.name + " version", versions(t.id).map(v => [v.id, v.variant]))}</div>`).join("")}
         <div class="row rules"><div class="lapbox">${seg("laps", "Laps", LAPS)}<span class="free">Unlimited laps</span></div>${seg("difficulty", "Difficulty", LEVELS)}</div>
         ${classes.length > 1 ? `<div class="row rivals">${seg("rivals", "Rivals", [["class", "Same class"], ["all", "All classes"]])}</div>` : ""}
-        <button type="button" class="go" data-act="go">Go</button>
+        <div class="row"><button type="button" class="tocup" data-act="cup">${TROPHY}<span>Cup</span></button><button type="button" class="go" data-act="go">Go</button></div>
       </div>
     </div>
   </section>
@@ -109,6 +111,13 @@ export function createUI(root, { cars, tracks, settings, on }) {
     <div class="panel" role="dialog" aria-label="Results"><div class="kerb"></div><h2></h2><p class="sub"></p>
       <table><thead><tr><th>Pos</th><th>Car</th><th>Time</th><th>Best lap</th></tr></thead><tbody></tbody></table>
       <div class="row"><button type="button" class="go" data-act="restart">Race again</button><button type="button" data-act="quit">Back to garage</button></div></div>
+  </section>
+
+  <section class="screen results cup" data-screen="cup" hidden>
+    <div class="panel" role="dialog" aria-label="Cup"><div class="kerb"></div><h2></h2><p class="sub"></p>
+      <table hidden><thead><tr><th>Pos</th><th>Car</th>${ROUNDS.map(id => `<th>${esc(trackOf(id).name)}</th>`).join("")}<th>Points</th></tr></thead><tbody></tbody></table>
+      <div class="plan"><ol></ol><p class="points"></p><div class="row rules"><div class="lapbox">${seg("laps", "Laps", LAPS)}</div>${seg("difficulty", "Difficulty", LEVELS)}</div></div>
+      <div class="row"><button type="button" class="go" data-act="cupgo"></button><button type="button" data-act="cupnew">Start over</button><button type="button" data-act="quit">Back to garage</button></div></div>
   </section>
 
   <section class="sheet" hidden>
@@ -218,15 +227,48 @@ export function createUI(root, { cars, tracks, settings, on }) {
   }
   function change(key, value) { settings[key] = value; checks(); on.setting?.(key, value); if (key === "track") showRecord(); }
 
-  function start() {
+  let run = null;                                                                   // what Go starts: a race, or the cup
+  function start(what = race1) {
+    run = what;
     if (touchy && !PC && !stored.coached3) { coach.hidden = false; coach.querySelector(".go").focus({ preventScroll: true }); return; }
     launch();
   }
   function launch() {
     coach.hidden = true; if (!stored.coached3) { stored.coached3 = opt.coached3 = true; remember(); }           // 3: shown again when the pedals changed
+    run?.();
+  }
+  function race1() {
     on.start?.({ carId: cars[index].id, trackId: settings.track, mode: opt.mode, laps: opt.mode === "trial" ? 999 : opt.laps, difficulty: opt.difficulty, rivals: classes.length > 1 ? opt.rivals : "all" });
   }
   coach.addEventListener("click", launch);
+
+  /* ── cup: the plan, then the points table after every race, then who won ── */
+  const cupBox = screens.cup, lapWord = n => `${n} lap${n > 1 ? "s" : ""}`; let sure = 0, planning = false;
+  function showCup() {
+    const cup = planning ? null : on.cup?.() || null, q = s => cupBox.querySelector(s), done = cup && over(cup), n = cup ? round(cup) : 0, car = id => cars.find(c => c.id === id);
+    q("table").hidden = !cup; q(".plan").hidden = !!cup; q('[data-act="cupnew"]').hidden = !cup || done; q('[data-act="cupnew"]').textContent = "Start over"; sure = 0;
+    if (!cup) {
+      const rivals = classes.length > 1 ? opt.rivals === "class" ? " Your rivals come from the same class." : " Your rivals come from all classes." : "";
+      q("h2").textContent = "Cup"; q(".sub").textContent = `Three races in the ${cars[index].name}, with one points table.${rivals}`;
+      q(".plan ol").innerHTML = ROUNDS.map((id, i) => `<li><b>${i + 1}</b><span>${esc(trackOf(id).name)}</span><em>${lapWord(lapsAt(opt, i))}</em></li>`).join("");
+      q(".points").textContent = `Points for each place: ${POINTS.slice(0, classes.length > 1 && opt.rivals === "class" ? cars.filter(c => c.cls === cars[index].cls).length : cars.length).join(", ")}.`;
+      q(".go").textContent = "Start the cup"; return;
+    }
+    const list = standings(cup), me = list.find(r => r.id === cup.car), level = LEVELS[cup.difficulty][1];
+    q("h2").textContent = !done ? `Cup, race ${n + 1} of ${ROUNDS.length}` : me.position === 1 ? "You won the cup" : `You finished ${ordinal(me.position)} in the cup`;
+    q(".sub").textContent = done ? `${car(cup.car).name}, ${level.toLowerCase()} rivals, ${me.total} points.` : `Next: ${trackOf(ROUNDS[n]).name}, ${lapWord(lapsAt(cup, n))}, in the ${car(cup.car).name}. ${level} rivals.`;
+    q("tbody").innerHTML = list.map(r => `<tr class="${r.id === cup.car ? "me" : ""}"><td>${r.position}</td><td class="car"><i style="background:${car(r.id).colour}"></i>${esc(car(r.id).name)}${r.id === cup.car ? "<em>you</em>" : ""}</td>${ROUNDS.map((_, i) => `<td class="${r.each[i] === POINTS[0] ? "fast" : ""}">${r.each[i] ?? "–"}</td>`).join("")}<td class="total">${r.total}</td></tr>`).join("");
+    q(".go").textContent = done ? "New cup" : `Race ${n + 1}: ${trackOf(ROUNDS[n]).name}`;
+  }
+  function cupGo() {
+    const cup = planning ? null : on.cup?.();
+    if (cup && over(cup)) { planning = true; showCup(); return; }
+    start(cup ? () => on.nextRound?.() : () => on.newCup?.({ carId: cars[index].id, laps: opt.laps, difficulty: opt.difficulty, rivals: classes.length > 1 ? opt.rivals : "all" }));
+  }
+  function cupNew() {                                                               // throws a cup away, so it takes two taps
+    const b = cupBox.querySelector('[data-act="cupnew"]');
+    if (!sure) { sure = 1; b.textContent = "Tap again to erase"; } else { planning = true; showCup(); }
+  }
 
   /* ── settings sheet ── */
   function openSheet() { sheetFrom = document.activeElement; sheet.hidden = false; document.body.dataset.screen = "settings"; checks(); sheet.querySelector('[data-act="done"]').focus({ preventScroll: true }); }
@@ -241,7 +283,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
   });
 
   const ACT = {
-    prev: () => pick(index - 1), next: () => pick(index + 1), go: start, start: () => {}, settings: openSheet, done: closeSheet,
+    prev: () => pick(index - 1), next: () => pick(index + 1), go: () => start(), start: () => {}, cup: () => show("cup"), cupgo: cupGo, cupnew: cupNew, settings: openSheet, done: closeSheet,
     resume: () => on.resume?.(), restart: () => on.restart?.(), quit: () => on.quit?.()
   };
   wrap.addEventListener("click", e => {
@@ -254,7 +296,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
       if (name === "version") { if (settings.track !== b.dataset.v) { opt.version = { ...opt.version, [base(b.dataset.v)]: b.dataset.v }; remember(); change("track", b.dataset.v); } }
       else if (name === "set:track") { const v = b.dataset.v, last = opt.version?.[v]; if (base(settings.track) !== v) change("track", versions(v).some(t => t.id === last) ? last : v); }
       else if (name.startsWith("set:")) { const k = name.slice(4), v = k === "quality" ? +b.dataset.v : b.dataset.v; if (settings[k] !== v) change(k, v); }
-      else { opt[name] = name === "mode" || name === "rivals" ? b.dataset.v : +b.dataset.v; remember(); checks(); }
+      else { opt[name] = name === "mode" || name === "rivals" ? b.dataset.v : +b.dataset.v; remember(); checks(); if (screen === "cup") showCup(); }
     } else ACT[b.dataset.act]?.();
     if (!b.dataset.car && !["prev", "next"].includes(b.dataset.act)) ping("tick");
   });
@@ -267,6 +309,7 @@ export function createUI(root, { cars, tracks, settings, on }) {
     }
     if (!sheet.hidden) { if (e.key === "Escape") { e.preventDefault(); closeSheet(); } return; }
     if (!coach.hidden) { if (e.key === "Escape") { coach.hidden = true; e.preventDefault(); } return; }
+    if (screen === "cup" && e.key === "Escape") { e.preventDefault(); on.quit?.(); return; }
     if (screen === "menu" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && t.type !== "range") { e.preventDefault(); pick(index + step); }
   });
 
@@ -419,9 +462,11 @@ export function createUI(root, { cars, tracks, settings, on }) {
     const res = screens.results;
     res.querySelector("h2").textContent = trial ? "Session over" : !me ? "Results" : me.position === 1 ? "You won" : `You finished ${ordinal(me.position)}`;
     res.querySelector(".sub").textContent = me && me.bestLap > 0 ? `Your best lap: ${lapClock(me.bestLap)}${me.bestLap === best && list.length > 1 ? ", the fastest of the race" : ""}` : "";
+    const go = res.querySelector(".go"); go.dataset.act = data.cup ? "cup" : "restart"; go.textContent = data.cup ? "Points table" : "Race again";
+    res.querySelector("th:last-child").textContent = data.cup ? "Points" : "Best lap";
     res.querySelector("tbody").innerHTML = list.map(r => {
       const c = cars.find(q => q.id === r.id), time = r.position === 1 ? lapClock(r.time) : r.gap > 0 ? `${r.finished === false ? "~" : ""}+${r.gap.toFixed(2)}` : lapClock(r.time);   // ~ : still driving, estimated
-      return `<tr class="${r.id === mine ? "me" : ""}"><td>${r.position}</td><td class="car"><i style="background:${c?.colour || "#888"}"></i>${esc(c?.name || r.name)}${r.id === mine ? "<em>you</em>" : ""}</td><td>${time}</td><td class="${r.bestLap === best ? "fast" : ""}">${lapClock(r.bestLap)}</td></tr>`;
+      return `<tr class="${r.id === mine ? "me" : ""}"><td>${r.position}</td><td class="car"><i style="background:${c?.colour || "#888"}"></i>${esc(c?.name || r.name)}${r.id === mine ? "<em>you</em>" : ""}</td><td>${time}</td>${data.cup ? `<td>+${POINTS[r.position - 1] || 0}</td>` : `<td class="${r.bestLap === best ? "fast" : ""}">${lapClock(r.bestLap)}</td>`}</tr>`;
     }).join("");
   }
 
@@ -432,11 +477,12 @@ export function createUI(root, { cars, tracks, settings, on }) {
     for (const [n, node] of Object.entries(screens)) node.hidden = n !== name;
     let focus = null;
     if (name === "loading" && data.error) { const w = $(".loading .what"); w.textContent = data.error; w.setAttribute("role", "alert"); $(".loading .bar").hidden = true; }
-    if (name === "menu") { const i = cars.findIndex(c => c.id === settings.car); if (i >= 0) index = i; showCar(); checks(); if (prev && prev !== "loading") focus = '[data-act="go"]'; }
+    if (name === "menu") { const i = cars.findIndex(c => c.id === settings.car); if (i >= 0) index = i; showCar(); checks(); const c = on.cup?.(), going = c && !over(c); $(".tocup span").textContent = going ? `Cup ${round(c) + 1}/${ROUNDS.length}` : "Cup"; if (prev && prev !== "loading") focus = '[data-act="go"]'; }
     if (name === "race" && !(data.resumed && prev === "pause")) newRace(data);
     if (name === "race") { checks(); document.activeElement?.blur?.(); }
     if (name === "pause") focus = '[data-act="resume"]';
-    if (name === "results") { showResults(data); focus = '[data-act="restart"]'; }
+    if (name === "results") { showResults(data); focus = ".go"; }
+    if (name === "cup") { planning = false; checks(); showCup(); focus = ".go"; }
     if (focus) screens[name].querySelector(focus).focus({ preventScroll: true });
   }
 

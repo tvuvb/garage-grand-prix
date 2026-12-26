@@ -107,7 +107,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 .lapbox .free { display: none; font-size: 14px; color: var(--soft); }
 .setup.trial .lapbox .seg, .setup.trial .rules > .seg { display: none; }
 .setup.trial .lapbox .free { display: block; line-height: 44px; }
-.setup .go { height: 50px; font-size: 28px !important; }
+.setup .go { height: 50px; font-size: 28px !important; flex: 1; }
+.gp .setup .tocup { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 14px; font: italic 800 20px/1 var(--cond); white-space: nowrap; }
+.tocup svg { color: #a8760a; }
 
 .land .menu { flex-direction: row; }
 .land .side { width: clamp(300px, 45%, 430px); justify-content: space-between; padding-right: var(--sar); padding-top: var(--sat); }
@@ -224,6 +226,17 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 .results td.fast { color: #6b2fa3; }
 .results .row { display: flex; gap: 8px; }
 .results .row button { flex: 1; min-height: 48px; }
+.cup .plan ol { list-style: none; margin: 0; padding: 0; }
+.cup .plan li { display: flex; align-items: baseline; gap: 12px; padding: 6px 4px; border-top: 1px solid var(--line); font: 700 18px/1 var(--cond); }
+.cup .plan li b { color: var(--soft); width: 12px; } .cup .plan li span { flex: 1; }
+.cup .plan li em { font: 600 14px/1 var(--body); background: none; color: var(--soft); padding: 0; margin: 0; }
+.cup .points { font-size: 13px; color: var(--soft); margin: 2px 4px 8px; }
+.cup .plan .seg { flex: 1; } .cup .plan .lapbox .seg button { min-height: 44px; }
+.cup th { white-space: nowrap; }
+.cup th:nth-child(n+3), .cup td:nth-child(n+3) { padding-left: 12px; }
+.results.cup td.total { font-size: 22px; }
+.results.cup .row .go { flex: 1.5; font-size: 22px; }
+.short .cup .plan li { padding: 4px; } .short .cup .points { margin: 0 4px 5px; }
 .results td.car { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .port .results .panel { padding-left: 12px; padding-right: 12px; }
 .port .results .panel > .kerb { margin: 0 -12px 2px; }

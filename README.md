@@ -16,6 +16,7 @@ After that it also starts in airplane mode.
 
 - The **racing line** on the road tells you what to do: brake where it is red, ease off where it is amber, go where it is green. It fits the car you drive and the speed you are doing. Turn it off in Settings.
 - **Time trial** has bronze, silver and gold times for every car on every track. The garage shows your best lap and your medals.
+- The **cup** is three races, at Monza, Budapest and Le Mans, in one car against the same rivals. Every place earns points, and the table is kept when you close the game.
 - Your best lap comes back as a **ghost car** to race against. It starts with the first record you set from now on.
 
 ## Play it on a computer

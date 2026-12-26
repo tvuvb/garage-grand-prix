@@ -73,7 +73,11 @@ In time trials, pass the saved `splits` to `show("race", data)` and save `bestSp
 `on = { select(id), start({carId, trackId, mode, laps, difficulty}), pause(), resume(), restart(), quit(), setting(key,value), camera(), reset() }`
 `on.record(carId, trackId) -> { time, goals }` fills the medal plate in the garage. Pass `goals` to `show("race", data)` in time trials: the display names the next medal to go for.
 settings = `{ camera, autoThrottle:false, controls:2, steerHelp:true, line:true (false on a computer), sound:0..1, units:"km/h"|"mph", steerSide:"left"|"right", quality }` saved in localStorage (try/catch).
-`createAudio() -> { unlock() (call from a tap), frame(race, dt, camMode), ui(name), setVolume(v), suspend(), resume() }`. All sound made in code with WebAudio.
+`createAudio() -> { unlock() (call from a tap), frame(race, dt, camMode), ui(name), setVolume(v), suspend(), resume() }`. All sound made in code with WebAudio. An engine is a few numbers in `ENGINES`; `banks` gives a V12 the growl of its two exhausts.
+
+## Cup (js/cup.js)
+Rules only, runs in Node: `ROUNDS`, `POINTS`, `createCup`, `score(cup, results)`, `standings(cup)`, `lapsAt(cup, round)`, `restore(text, cars)`. A cup is plain data under `garage-gp-cup`: car, difficulty, laps, the field (the same rivals in all three races) and the places of every race so far; points are never saved, they follow from the places. main.js starts the rounds (`startRace({ ..., rivals: [ids], cup: true })`), counts a race once the player has finished it, and leaves the garage's own car and track alone. A race left early doesn't count.
+ui.js shows one `cup` screen with three faces: the plan, the table between races, the result. It needs `on.cup() -> cup | null`, `on.newCup({carId, laps, difficulty, rivals})`, `on.nextRound()`.
 
 ## Help and goals (js/line.js, js/medals.js, js/ghost.js, js/gaps.js)
 All sums run in Node; only `createLine` and `haunt` need three.js.

@@ -2,7 +2,8 @@
 import "./stage.js";                                                              // first: everything is measured inside it
 import { TRACKS, trackData, getTrack } from "./tracks.js";
 import { CARS, CLASSES } from "./cars.js";
-import { createRace, FIELD } from "./race.js";
+import { createRace, pickRivals, FIELD } from "./race.js";
+import { createCup, restore, round, over, score, lapsAt, ROUNDS } from "./cup.js";
 import { createCameraRig } from "./camera.js";
 import { createInput, upgrade } from "./input.js";
 import { createUI } from "./ui.js";
@@ -30,6 +31,13 @@ const saveBests = () => { try { localStorage.setItem(KEY + "-best", JSON.stringi
 const ghostKey = o => KEY + "-ghost/" + bestKey(o);
 const saveGhost = (o, lap) => { try { localStorage.setItem(ghostKey(o), JSON.stringify(lap)); } catch { /* no room: the record still counts, without a ghost */ } };
 const loadGhost = o => { try { const g = JSON.parse(localStorage.getItem(ghostKey(o)) || "null"); return g && g.time === bests[bestKey(o)] ? createReplay(g) : null; } catch { return null; } };
+// the cup in progress, or the last one finished
+let cup = null, scored = true;                                                    // scored: this race's places are in the table
+const saveCup = () => { try { localStorage.setItem(KEY + "-cup", JSON.stringify(cup)); } catch { /* lasts for this visit */ } };
+const loadCup = () => { try { cup = restore(localStorage.getItem(KEY + "-cup"), CARS); } catch { cup = null; } };
+function newCup(o) { cup = createCup({ car: o.carId, difficulty: o.difficulty, laps: o.laps, rivals: pickRivals(o.carId, (Math.random() * 1e9) | 0, o.rivals === "class").map(c => c.id) }); saveCup(); return nextRound(); }
+function nextRound() { if (!cup || over(cup)) return; const n = round(cup); return startRace({ carId: cup.car, trackId: ROUNDS[n], mode: "race", laps: lapsAt(cup, n), difficulty: cup.difficulty, rivals: cup.field.slice(1), cup: true }); }
+function scoreRace() { const list = race.results(); if (opts.cup && !scored) { scored = true; cup = score(cup, list); saveCup(); } return list; }
 const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const knownCar = () => { if (!CARS.some(c => c.id === settings.car)) settings.car = CARS[0].id; };
 if (!PC) knownCar();                                                             // a computer first adds its own cars, in boot()
@@ -98,7 +106,8 @@ async function startRace(o) {
   if (!hasModels(ids)) { mode = "loading"; ui.show("loading"); ui.progress(0.5, "Bringing out the cars"); await loadModels(ids); ui.progress(0.9); await painted(); }
   while (renderer.getContext().isContextLost()) { mode = "loading"; ui.show("loading"); await painted(); }      // the phone took the graphics away: wait for them
   const old = models; models = []; clearRace(); opts = o;                        // the old cars go last, so their shaders are reused
-  settings.car = o.carId; settings.track = o.trackId; save();
+  if (!o.cup) { settings.car = o.carId; settings.track = o.trackId; save(); }         // a cup has its own car and tracks: the garage keeps your choice
+  scored = false;
   race = next;
   models = race.cars.map(c => { const m = createCarModel(c.id, { lod: c.isPlayer || ultra() ? "hi" : "lo" }); scene.add(m.group); return m; });
   if (picture && ultra()) { picture.dress(scenery, track); models.forEach((m, i) => picture.adopt(m, race.cars[i] === race.player)); }
@@ -120,7 +129,7 @@ function setCamera(name) {
 const nextCamera = () => { const m = rig.modes; setCamera(m[(m.indexOf(rig.mode) + 1) % m.length]); };
 function pause() { if (mode !== "race" || resultsAt < 0) return; mode = "pause"; input.setEnabled(false); audio.suspend(); ui.show("pause", { race }); }
 function resume() { if (mode !== "pause") return; mode = "race"; last = 0; input.setEnabled(true); audio.resume(); ui.show("race", { race, mode: opts.mode, laps: opts.laps, resumed: true }); }
-function quit() { clearRace(); mode = "menu"; input.setEnabled(false); showroom.setCar(settings.car); ui.show("menu"); }
+function quit() { if (race?.player.finished) scoreRace(); clearRace(); mode = "menu"; input.setEnabled(false); showroom.setCar(settings.car); ui.show("menu"); }
 
 function applySetting(key, value) {
   settings[key] = value; save(); input.setSettings(settings);
@@ -187,15 +196,17 @@ function tick(dt) {
     else if (race.time > 2) { hinted = true; ui.flash(input.lastDevice === "keyboard" ? "Hold ↑ to accelerate" : input.lastDevice === "touch" ? "Slide up on Throttle to go" : "Press the throttle to go"); }
   }
   draw(dt);
-  if (resultsAt && race.time > resultsAt) { resultsAt = 0; mode = "results"; input.setEnabled(false); audio.suspend(); ui.show("results", { results: race.results(), race, ...opts }); }
+  if (resultsAt && race.time > resultsAt) { resultsAt = 0; mode = "results"; input.setEnabled(false); audio.suspend(); ui.show("results", { results: scoreRace(), race, ...opts }); }
 }
 
 /* ── start ── */
 async function boot() {
   if (PC) { for (const c of (await import("./pc/cars.js")).MORE) { CARS.push(c.spec); ENGINES[c.spec.id] = c.engine; addCar(c); } const rank = c => CLASSES.findIndex(k => k[0] === c.cls); CARS.sort((a, b) => rank(a) - rank(b)); knownCar(); }
+  loadCup();
   ui = createUI(root, { cars: CARS, tracks: TRACKS, settings, on: {
     select: id => { settings.car = id; save(); showroom?.setCar(id); audio.ui("tick"); },
-    start: o => { audio.unlock(); startRace(o).catch(failed); }, pause, resume, restart: () => startRace(opts).catch(failed), quit, setting: applySetting,
+    start: o => { audio.unlock(); startRace(o).catch(failed); }, pause, resume, restart: () => startRace(opts).catch(failed), quit,
+    cup: () => cup, newCup: o => { audio.unlock(); newCup(o).catch(failed); }, nextRound: () => { audio.unlock(); nextRound()?.catch(failed); }, setting: applySetting,
     record: (carId, trackId) => ({ time: bests[trackId + "/" + carId] || 0, goals: goals(getTrack(trackId), CARS.find(c => c.id === carId)) }),
     camera: nextCamera, reset: () => race?.resetCar(race.player) } });
   ui.show("loading");
