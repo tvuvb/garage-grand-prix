@@ -27,6 +27,8 @@ async function open(browser, url, options) {
     ok(!phone.files.some(f => /\/js\/pc\/(render|look|hud|cars)|\/models\/pc\/|pc\.css/.test(f)), "a phone loads none of the PC files");
     ok(await phone.page.evaluate(() => !__game.picture && __game.settings.quality === 1 && !document.body.classList.contains("pc")), "a phone keeps its own graphics and controls");
     ok(await phone.page.evaluate(() => __game.CARS.length === 5 && !document.querySelector(".classes, .rivals")), "a phone keeps its five cars, which all race together");
+    const seen = await phone.page.evaluate(async () => { const { createCarModel, loadModels } = await import("/js/carmodel.js"); await loadModels(); return __game.CARS.map(c => ["hi", "lo"].map(lod => { let tris = 0, glass = 0; const m = createCarModel(c.id, { lod }); m.group.traverse(q => { if (q.isMesh) tris += q.geometry.index ? q.geometry.index.count / 3 : 0; if (q.name === "window") glass++; }); m.dispose(); return [tris, glass]; })); });
+    ok(seen.every(([hi, lo]) => hi[0] > 50000 && hi[1] === 1 && lo[0] > 10000 && lo[1] === 0) && !phone.files.some(f => /\/models\/pc\//.test(f)), "a phone's own car has clear windows, its rivals are plain and lighter, and none of it is a PC file");
     await phone.ctx.close();
 
     const { ctx, page, errors, files } = await open(browser, server.url, { viewport: { width: 640, height: 360 } });
