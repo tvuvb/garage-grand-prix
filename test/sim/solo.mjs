@@ -6,7 +6,7 @@ export function solo(id, pace = 1, laps = 2, trace, T = track) {
   const race = createRace({ track: T, playerId: id, laps, mode: "trial", seed: 1 }), c = race.player, D = race.drivers[0];
   D.level = { pace, throttle: 1, err: 0, spread: 0 }; D.form = 1; D.bias = 0; c.finished = true;             // "finished" hands the car to the AI
   const times = []; let last = 1, off = 0, hits = 0, maxE = 0, slide = 0;
-  for (let t = 0; t < 130 * laps + 20 && times.length < laps; t += DT) {
+  for (let t = 0; t < Math.max(130, T.length * .022) * laps + 20 && times.length < laps; t += DT) {
     race.step(DT); if (c.lap !== last) { times.push(race.time); last = c.lap; }
     if (c.surface === "grass" || c.surface === "gravel") off += DT; slide = Math.max(slide, Math.abs(c.sim.side));
     for (const e of race.events) if (e.type === "hit") hits++; race.events.length = 0;

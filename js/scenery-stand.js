@@ -27,8 +27,9 @@ function patch(u, v) {
 }
 
 // lap metres a..b on `side` of the track, `base` metres from the centre line. world(s, d) -> [x, 0, z]; kind: a key of MODELS
-export function buildStand({ a, b, side, base, hi, world, chunkAt, shirts, seed, kind = "main" }) {
-  const { V, PARTS, SEATS, pal, bands, suns, stride } = MODELS[kind], seat = stride - 4;
+// paint: a colour in place of the models' green, for a circuit outside Italy
+export function buildStand({ a, b, side, base, hi, world, chunkAt, shirts, seed, kind = "main", paint }) {
+  const { V, PARTS, SEATS, bands, suns, stride } = MODELS[kind], pal = paint ? MODELS[kind].pal.map(c => c[1] > 2 * c[0] && c[1] > 1.5 * c[2] ? paint : c) : MODELS[kind].pal, seat = stride - 4;
   const R = rng(seed), bays = Math.round((b - a) / 10), len = (b - a) / bays, shirt = shirts.map(h => parseInt(h.slice(1), 16));
   const isRed = h => (h >> 16) > 2 * (h >> 8 & 255), reds = shirt.filter(isRed).map(lin), others = shirt.filter(h => !isRed(h)).map(lin);
   const pick = list => list[(R() * list.length) | 0], person = hi ? PERSON : PERSON_LO;

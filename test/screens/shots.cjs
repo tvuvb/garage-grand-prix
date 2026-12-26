@@ -38,6 +38,8 @@ const SIZES = [[844, 390, "0px 47px 21px 47px"], [390, 844, "47px 0px 34px 0px"]
     await shot("01-loading");
     await page.evaluate(() => T.menu()); await shot("02-menu");
     await page.evaluate(() => { document.querySelector('[data-car="3"]').click(); document.querySelector('[data-v="trial"]').click(); }); await shot("03-menu-trial");
+    await page.evaluate(() => { document.querySelector('[data-v="lemans"]').click(); document.querySelector('[data-v="lemans-straight"]').click(); document.querySelector('[data-car="0"]').click(); document.querySelector('[data-v="race"]').click(); }); await shot("03-menu-lemans");
+    await page.evaluate(() => { document.querySelector('[data-v="monza"]').click(); document.querySelector('[data-car="3"]').click(); document.querySelector('[data-v="trial"]').click(); });
     for (const i of [1, 2, 4]) { await page.evaluate(n => document.querySelector(`[data-car="${n}"]`).click(), i); await shot("03-car" + i); }
     await page.evaluate(() => { document.querySelector('[data-v="race"]').click(); document.querySelector('[data-car="0"]').click(); document.querySelector('[data-act="settings"]').click(); }); await shot("04-settings");
     await page.evaluate(() => { document.querySelector('[data-act="done"]').click(); document.querySelector('[data-act="go"]').click(); });

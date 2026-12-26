@@ -5,6 +5,7 @@ const THREE = window.THREE;
 
 const BASE = "#968d4c";                                   // the parched turf, on average
 const TINT = [1, 0.99, 0.96];
+const TRIM = ["#c2161d", "#f1f1ec", "#1f7a43"];           // the three colours painted on the buildings, unless a circuit has its own
 const NAMES = [["VELOCE", "#c3151c", "#fff"], ["DUNAVA", "#f2f0e8", "#1c6b3c"], ["PUSZTA POWER", "#f4c414", "#7a1410"], ["MERIDIAN", "#111418", "#fff"], ["ZSIVAJ", "#1c6b3c", "#fff"],
   ["NOVA TYRES", "#f4c414", "#111"], ["KOBALT NINE", "#2350b8", "#fff"], ["AURORA", "#f2f0e8", "#14336b"], ["SZELLO AIR", "#2a8fd0", "#fff"], ["GARAGE GP", "#1b1b1f", "#ffc86a"]];
 
@@ -66,7 +67,7 @@ const clouds = () => canvas(512, 512, g => {
   }
 }, true, false);
 
-function dome() {
+export function dome() {
   const map = clouds(); map.anisotropy = 1;
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -101,6 +102,42 @@ const vnoise = (x, z) => {
   const i = Math.floor(x), j = Math.floor(z), a = smooth(0, 1, x - i), b = smooth(0, 1, z - j);
   return (hash2(i, j) * (1 - a) + hash2(i + 1, j) * a) * (1 - b) + (hash2(i, j + 1) * (1 - a) + hash2(i + 1, j + 1) * a) * b;
 };
+
+/* ── spectator banks, with people sitting about on them: list of [s0, s1, side] ── */
+export function spectators(K, R, list, wallOf, grass = "#6f7636", worn = "#c2aa74") {
+  const { T, hi, chunkAt, at, clear } = K;
+  const GRASS = lin(grass), WORN = lin(worn), SKIN = lin("#c99a76");
+  const SHIRTS = ["#c8161d", "#f2f0e8", "#1c7a44", "#2350b8", "#f4c414", "#26282c", "#e8620f", "#c8161d", "#f2f0e8"].map(lin);
+  // a low front, then grass terraces with trodden earth between them, a flat top and the back
+  const PROFILE = [[3.5, 0], [4.5, 1.5], [8, 3], [9.5, 3.15], [13, 4.9], [14.5, 5.05], [18, 6.8], [19.5, 6.95], [22, 8.2], [26, 8.3], [36, 0]], TOP = PROFILE.length - 1;
+  const rise = off => { let k = 0; while (k < TOP - 1 && PROFILE[k + 1][0] < off) k++; const [a0, y0] = PROFILE[k], [a1, y1] = PROFILE[k + 1]; return y0 + (y1 - y0) * (off - a0) / (a1 - a0); };
+  for (const [a, b, side] of list) {
+    const segs = Math.round((b - a) / 9), len = (b - a) / segs;
+    let base_ = 0; for (let s = a; s <= b; s += 4) base_ = Math.max(base_, wallOf(s, side));
+    const pt = (s, k) => at(s, side * (base_ + PROFILE[k][0]), PROFILE[k][1]);
+    const ok = Array.from({ length: segs }, (_, q) => [0, 0.5, 1].every(u => PROFILE.every((_, k) => { const p = pt(a + (q + u) * len, k); return clear(p[0], p[2], 2.5); })));
+    for (let q = 0; q < segs; q++) {
+      if (!ok[q]) continue;
+      const s0 = a + q * len, s1 = s0 + len, B = chunkAt(s0 + len / 2).solid, h = T.at(s0 + len / 2, 0).h, fx = -side * Math.sin(h), fz = -side * Math.cos(h);
+      for (let k = 0; k < TOP; k++) {
+        const up = PROFILE[k + 1][1] - PROFILE[k][1], run = PROFILE[k + 1][0] - PROFILE[k][0], m = Math.hypot(up, run);
+        const flat = up / run < 0.2, col = light(k === TOP - 1 || flat ? WORN : q % 2 ? GRASS : mul(GRASS, 0.93), fx * up / m, run / m, fz * up / m);
+        B.quad(pt(s0, k), pt(s1, k), pt(s1, k + 1), pt(s0, k + 1), mul(col, k ? 0.9 : 0.62));
+      }
+      for (const [s, show] of [[s0, !q || !ok[q - 1]], [s1, q === segs - 1 || !ok[q + 1]]]) {
+        if (!show) continue;
+        const col = mul(GRASS, 0.7), foot = k => at(s, side * (base_ + PROFILE[k][0]), 0);
+        for (let k = 0; k < TOP; k++) B.quad(foot(k), foot(k + 1), pt(s, k + 1), pt(s, k), col);
+      }
+      for (let m = 0, people = hi ? 20 : 6; m < people; m++) {
+        const u = R(), off = 5 + R() * 19, y = rise(off), s = s0 + u * len, p = at(s, side * (base_ + off), y);
+        const along = [Math.cos(h) * 0.27, -Math.sin(h) * 0.27], col = SHIRTS[(R() * SHIRTS.length) | 0], tall = 0.62 + R() * 0.45;
+        const person = (lo, hi_, wide, c) => B.quad([p[0] - along[0] * wide, p[1] + lo, p[2] - along[1] * wide], [p[0] + along[0] * wide, p[1] + lo, p[2] + along[1] * wide], [p[0] + along[0] * wide, p[1] + hi_, p[2] + along[1] * wide], [p[0] - along[0] * wide, p[1] + hi_, p[2] - along[1] * wide], c);
+        person(-0.1, tall, 1, col); person(tall, tall + 0.3, 0.55, m % 5 ? SKIN : col);
+      }
+    }
+  }
+}
 
 function land(K) {
   const { T, N, L, hi, group, mats, tex, chunkAt, wrap, idx, at, clear, splat, occupied, away, STANDS, PIT } = K, R = rng(1986), SUN = DAY.sun;
@@ -226,38 +263,7 @@ function land(K) {
     }
   }
 
-  /* spectator banks, with people sitting about on them */
-  const GRASS = lin("#6f7636"), WORN = lin("#c2aa74"), SKIN = lin("#c99a76");
-  const SHIRTS = ["#c8161d", "#f2f0e8", "#1c7a44", "#2350b8", "#f4c414", "#26282c", "#e8620f", "#c8161d", "#f2f0e8"].map(lin);
-  // a low front, then grass terraces with trodden earth between them, a flat top and the back
-  const PROFILE = [[3.5, 0], [4.5, 1.5], [8, 3], [9.5, 3.15], [13, 4.9], [14.5, 5.05], [18, 6.8], [19.5, 6.95], [22, 8.2], [26, 8.3], [36, 0]], TOP = PROFILE.length - 1;
-  const rise = off => { let k = 0; while (k < TOP - 1 && PROFILE[k + 1][0] < off) k++; const [a0, y0] = PROFILE[k], [a1, y1] = PROFILE[k + 1]; return y0 + (y1 - y0) * (off - a0) / (a1 - a0); };
-  for (const [a, b, side] of BANKS) {
-    const segs = Math.round((b - a) / 9), len = (b - a) / segs;
-    let base_ = 0; for (let s = a; s <= b; s += 4) base_ = Math.max(base_, wallOf(s, side));
-    const pt = (s, k) => at(s, side * (base_ + PROFILE[k][0]), PROFILE[k][1]);
-    const ok = Array.from({ length: segs }, (_, q) => [0, 0.5, 1].every(u => PROFILE.every((_, k) => { const p = pt(a + (q + u) * len, k); return clear(p[0], p[2], 2.5); })));
-    for (let q = 0; q < segs; q++) {
-      if (!ok[q]) continue;
-      const s0 = a + q * len, s1 = s0 + len, B = chunkAt(s0 + len / 2).solid, h = T.at(s0 + len / 2, 0).h, fx = -side * Math.sin(h), fz = -side * Math.cos(h);
-      for (let k = 0; k < TOP; k++) {
-        const up = PROFILE[k + 1][1] - PROFILE[k][1], run = PROFILE[k + 1][0] - PROFILE[k][0], m = Math.hypot(up, run);
-        const flat = up / run < 0.2, col = light(k === TOP - 1 || flat ? WORN : q % 2 ? GRASS : mul(GRASS, 0.93), fx * up / m, run / m, fz * up / m);
-        B.quad(pt(s0, k), pt(s1, k), pt(s1, k + 1), pt(s0, k + 1), mul(col, k ? 0.9 : 0.62));
-      }
-      for (const [s, show] of [[s0, !q || !ok[q - 1]], [s1, q === segs - 1 || !ok[q + 1]]]) {
-        if (!show) continue;
-        const col = mul(GRASS, 0.7), foot = k => at(s, side * (base_ + PROFILE[k][0]), 0);
-        for (let k = 0; k < TOP; k++) B.quad(foot(k), foot(k + 1), pt(s, k + 1), pt(s, k), col);
-      }
-      for (let m = 0, people = hi ? 20 : 6; m < people; m++) {
-        const u = R(), off = 5 + R() * 19, y = rise(off), s = s0 + u * len, p = at(s, side * (base_ + off), y);
-        const along = [Math.cos(h) * 0.27, -Math.sin(h) * 0.27], col = SHIRTS[(R() * SHIRTS.length) | 0], tall = 0.62 + R() * 0.45;
-        const person = (lo, hi_, wide, c) => B.quad([p[0] - along[0] * wide, p[1] + lo, p[2] - along[1] * wide], [p[0] + along[0] * wide, p[1] + lo, p[2] + along[1] * wide], [p[0] + along[0] * wide, p[1] + hi_, p[2] + along[1] * wide], [p[0] - along[0] * wide, p[1] + hi_, p[2] - along[1] * wide], c);
-        person(-0.1, tall, 1, col); person(tall, tall + 0.3, 0.55, m % 5 ? SKIN : col);
-      }
-    }
-  }
+  spectators(K, R, BANKS, wallOf);
 
   /* pennants behind the barriers */
   for (let s = 45, k = 0; s < L; s += 85, k++) {
@@ -270,7 +276,7 @@ function land(K) {
 }
 
 /* ── pit building: two white floors, a glazed box set back above, a thin wing of a roof, and a slim timing tower ── */
-function pit(K, { FACADE, CROWD, TITLE }) {
+export function pit(K, { FACADE, CROWD, TITLE }) {
   const { T, hi, chunkAt, wrap, idx, at, headingAt, splat, away, PIT } = K;
   const WHITE = lin("#f1f1ec"), STEEL = lin("#3b4149"), GLASS = lin("#4f7699"), CONCRETE = lin("#b4afa4");
   let base = 0; for (let s = PIT[0]; s <= PIT[1]; s += 4) base = Math.max(base, T.wallR[idx(Math.round(wrap(s) / T.step))]);
@@ -289,7 +295,7 @@ function pit(K, { FACADE, CROWD, TITLE }) {
     front(s, e, 11.9, 9.6, 9.75, light(WHITE, ...n));
     slab(s, e, 6.2, 22, 11.3, 13.3, light(WHITE, 0, 1, 0));                                // the wing
     slab(s, e, 6.2, 22, 11.0, 13.0, mul(CONCRETE, 0.62));
-    front(s, e, 6.2, 11.0, 11.32, light(k % 3 === 0 ? lin("#c2161d") : k % 3 === 1 ? WHITE : lin("#1f7a43"), ...n));
+    front(s, e, 6.2, 11.0, 11.32, light(lin((K.trim || TRIM)[k % 3]), ...n));
     front(s, e, 20, 0, 12.8, mul(CONCRETE, 0.75));
     const post = P(s, 8.2, 0); B.box(post[0], 5.55, post[2], 0.2, 11.1, 0.2, h, STEEL);
     if (hi) { const [a0, b0, a1, b1] = CROWD; c.signs.quad(P(e, 9, 8.1), P(s, 9, 8.1), P(s, 9.6, 9.0), P(e, 9.6, 9.0), [1, 1, 1], [[a0, b0], [a0 + (a1 - a0) * 0.6, b0], [a0 + (a1 - a0) * 0.6, b0 + (b1 - b0) * 0.14], [a0, b0 + (b1 - b0) * 0.14]]); }
@@ -310,10 +316,10 @@ function pit(K, { FACADE, CROWD, TITLE }) {
 }
 
 /* ── a covered footbridge and an advertising arch, both well over 6 m clear ── */
-function footbridge(K, { TITLE, BANNERS }) {
+export function footbridge(K, { TITLE, BANNERS }, list = BRIDGES) {
   const { T, chunkAt, wrap, idx, at, headingAt, splat, away } = K;
-  const WHITE = lin("#f1f1ec"), STEEL = lin("#8d959d"), DARK = lin("#30343a"), RED = lin("#c2161d"), GREEN = lin("#1f7a43");
-  BRIDGES.forEach((s, which) => {
+  const WHITE = lin("#f1f1ec"), STEEL = lin("#8d959d"), DARK = lin("#30343a"), RED = lin((K.trim || TRIM)[0]), GREEN = lin((K.trim || TRIM)[2]);
+  list.forEach((s, which) => {
     const i = idx(Math.round(wrap(s) / T.step)), h = headingAt(s), c = chunkAt(s), B = c.solid, deck = which === 0;
     const l = -(T.wallL[i] + 1.8), r = T.wallR[i] + 1.8, mid = at(s, (l + r) / 2), wide = r - l;
     for (const d of [l, r]) {

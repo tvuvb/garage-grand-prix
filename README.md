@@ -1,6 +1,6 @@
 # Garage Grand Prix
 
-An arcade racing game for iPhone that works offline. Five cars from a die-cast collection race at Monza and Budapest.
+An arcade racing game for iPhone that works offline. Five cars from a die-cast collection race at Monza, Budapest and Le Mans. Le Mans comes in two versions: with the two chicanes on the Mulsanne Straight, and flat out without them.
 
 **Play:** https://tvuvb.github.io/garage-grand-prix/
 
@@ -34,7 +34,8 @@ Plain JavaScript modules, no packages to install.
 
 ## Credits
 
-- Track data: [TUMFTM/racetrack-database](https://github.com/TUMFTM/racetrack-database), LGPL-3.0 (`data/LGPL-3.0.txt`), based on data © OpenStreetMap contributors. Converted by `tools/make-track.mjs`. This covers `data/` and `test/sim/circuits/`.
+- Track data: [TUMFTM/racetrack-database](https://github.com/TUMFTM/racetrack-database), LGPL-3.0 (`data/LGPL-3.0.txt`), based on data © OpenStreetMap contributors. Converted by `tools/make-track.mjs`. This covers `data/monza.js`, `data/budapest.js` and `test/sim/circuits/`.
+- Le Mans (`data/lemans.js`, `data/lemans-straight.js`): [tobi/track-atlas](https://github.com/tobi/track-atlas), MIT, measured from BD ORTHO and LiDAR HD © IGN ([Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)) and based on data © OpenStreetMap contributors. Both files are derived databases under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Converted by `tools/make-lemans.mjs`.
 - 3D library: [three.js](https://github.com/mrdoob/three.js) r149, MIT (`vendor/three.LICENSE`).
 
 A personal, non-commercial project. Car and circuit names belong to their owners, who have no connection with this game.

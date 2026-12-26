@@ -1,11 +1,11 @@
-// Drives the finished Home Screen build with real touches, on both tracks: menu, Go, throttle, brake, pause, quit.
+// Drives the finished Home Screen build with real touches, on three tracks: menu, Go, throttle, brake, pause, quit.
 // Fails if the car doesn't pull away, or on any page error, console error or missing file. Speeds are judged in race time, so a slow computer is fine.
 const { chromium } = require("playwright"), serve = require("./server.cjs"), path = require("path"), fs = require("fs"), os = require("os"), assert = require("assert");
 const { execFileSync } = require("child_process");
 const ROOT = path.resolve(__dirname, "../.."), OUT = path.join(__dirname, "shots");
 
-async function drive(browser, url, { track, width, height }) {
-  const upright = height > width, name = `${track} ${upright ? "upright" : "sideways"}`, errors = [];
+async function drive(browser, url, { track, version, width, height }) {
+  const upright = height > width, chosen = version || track, name = `${chosen} ${upright ? "upright" : "sideways"}`, errors = [];
   const ok = (pass, what) => { assert(pass, `${name}: ${what}`); console.log(`ok  ${name}: ${what}`); };
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true }), page = await ctx.newPage();
   page.on("pageerror", e => errors.push(e.message));
@@ -17,6 +17,8 @@ async function drive(browser, url, { track, width, height }) {
     await page.goto(url);
     await page.waitForFunction(() => window.__game?.mode === "menu", null, { timeout: 90000 });
     await page.locator(`[data-seg="set:track"] [data-v="${track}"]`).tap();
+    ok(await page.locator(`.version[data-of="${track}"]`).isVisible() === !!version && await page.locator(".version:visible").count() === (version ? 1 : 0), version ? "a second choice appears for its two versions" : "no choice of versions");
+    if (version) await page.locator(`.version [data-v="${version}"]`).tap();
     await page.locator('[data-act="go"]').tap();
     await page.locator(".coach .go").tap();
 
@@ -24,7 +26,7 @@ async function drive(browser, url, { track, width, height }) {
     const racing = seconds => page.waitForFunction(t => __game.race?.phase === "racing" && __game.race.time >= t, seconds, { timeout: 120000 });
     await racing(0.5);
     const grid = await car();
-    ok(grid.track === track, "the chosen track is loaded");
+    ok(grid.track === chosen, "the chosen track is loaded");
     ok(Math.abs(grid.speed) < 0.5, "the car waits until the throttle is pressed");
 
     // A thumb on a pedal, sliding toward the game's top. On an upright phone the game is turned, so that is the phone's right.
@@ -43,7 +45,7 @@ async function drive(browser, url, { track, width, height }) {
     ok(help.line, "the racing line is on the road");
     ok(help.gaps, "the gap to the nearest car is shown in seconds");
     ok(drawn.calls > 10 && drawn.triangles > 10000, `the race is drawn (${drawn.triangles} triangles)`);
-    fs.mkdirSync(OUT, { recursive: true }); await page.screenshot({ path: path.join(OUT, `drive-${track}.png`) });
+    fs.mkdirSync(OUT, { recursive: true }); await page.screenshot({ path: path.join(OUT, `drive-${chosen}.png`) });
 
     await touch("touchEnd"); await slide("brake", 70);
     const before = await car(); await racing(before.time + 0.8);                 // it was still speeding up during the screenshot
@@ -68,6 +70,7 @@ async function drive(browser, url, { track, width, height }) {
     server = await serve(path.join(dist, "offline")); browser = await chromium.launch();
     await drive(browser, server.url, { track: "monza", width: 844, height: 390 });
     await drive(browser, server.url, { track: "budapest", width: 390, height: 844 });
+    await drive(browser, server.url, { track: "lemans", version: "lemans-straight", width: 667, height: 375 });
     console.log("all passed");
   } finally { await browser?.close(); server?.close(); fs.rmSync(dist, { recursive: true, force: true }); }
 })().catch(e => { console.error(e); process.exit(1); });

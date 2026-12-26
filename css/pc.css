@@ -65,6 +65,7 @@
 .gp.land.w700 .classes button { padding: 0 10px; }
 .big .classes { zoom: 1.2; }
 .setup.trial .rivals { display: none; }
+@media (max-height: 880px) { .pc .versions .card .blurb { display: none; } }          /* a circuit with two versions has one row more */
 .pc .record { bottom: 132px; }
 .pc .big .stats div { height: 24px; }
 .pc .big .card .blurb { margin: 10px 0; }
