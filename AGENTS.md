@@ -28,6 +28,7 @@ Every push to `main` updates the game on the owner's phone once the tests pass.
     npm test                                  # driving, no browser needed
     node test/screens/controls.cjs            # touch, keyboard, layouts
     node test/screens/trial.cjs               # time trial records, medals and the ghost
+    node test/screens/cup.cjs                 # a whole cup: three races, the points table, closing the game halfway
     node test/screens/drive.cjs               # real touches on both tracks: throttle, brake, racing line, gaps, pause
     node test/screens/pc.cjs                  # PC version: Ultra graphics, a pretend sim wheel, and phones left alone
     node test/screens/offline.cjs             # offline start and updates

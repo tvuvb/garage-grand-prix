@@ -3,12 +3,13 @@
 const SR = 22050, CYCLES = 8;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
+// banks: a V12 is two sixes, each with its own exhaust. How strongly you hear one bank (half the firing rate) and its halves: growl instead of a whine.
 // cyl: firing pulses per two crank turns. burble: half-order content (uneven exhaust pulses). formants: exhaust resonances in Hz.
 export const ENGINES = {
   one1:       { cyl: 8,  redline: 8250, burble: 0.28, formants: [170, 620, 1500], roll: 0.95, grit: 0.22, drive: 1.7, turbo: 1.0 },
   gt3rs:      { cyl: 6,  redline: 9000, burble: 0.12, formants: [420, 1350, 2900], roll: 0.62, grit: 0.16, drive: 1.5, turbo: 0 },
   amggt:      { cyl: 8,  redline: 7000, burble: 0.85, formants: [100, 390, 950], roll: 1.1, grit: 0.3, drive: 2.0, turbo: 0.35 },
-  murcielago: { cyl: 12, redline: 8000, burble: 0.07, formants: [360, 1150, 2600], roll: 0.72, grit: 0.12, drive: 1.3, turbo: 0 },
+  murcielago: { cyl: 12, redline: 8000, burble: 0.07, formants: [210, 560, 1400], roll: 1, grit: 0.45, drive: 1.9, turbo: 0, banks: 1.7 },
   p1gtr:      { cyl: 8,  redline: 8100, burble: 0.14, formants: [290, 1050, 2300], roll: 0.72, grit: 0.34, drive: 2.3, turbo: 0.75 }
 };
 export const REF = [2800, 6500];
@@ -23,6 +24,7 @@ export function engineLoop(e, rpm, sr = SR) {
     let a = h % e.cyl === 0 ? 1 / Math.pow(m, e.roll)
       : h % (e.cyl / 2) === 0 ? (0.12 + 0.55 * e.burble) / Math.pow(Math.max(1, m), e.roll)
       : e.burble * (h % 2 ? 0.2 : 0.34) / (1 + m * m) + 0.012 / (1 + m);
+    if (e.banks && h % 3 === 0 && h % e.cyl) a += e.banks * (h % 6 ? 0.7 : 1) / (1 + m * m);
     let res = 0.3; for (let i = 0; i < 3; i++) res += (1 - i * 0.22) * Math.exp(-(((f - e.formants[i]) / (e.formants[i] * 0.38)) ** 2));
     a *= res * clamp((f - 25) / 40);
     if (a < 0.004) continue;

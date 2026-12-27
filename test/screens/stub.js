@@ -49,6 +49,7 @@ Object.assign(on, {
   restart: () => { log.push("restart"); on.start(opts); }, quit: () => { log.push("quit"); input.setEnabled(false); ui.show("menu"); paint(); },
   record: carId => ({ time: carId === "one1" ? 103.21 : 0, goals: MADE }),
   setting: (k, v) => { log.push(`setting:${k}=${v}`); settings[k] = v; localStorage.setItem(KEY, JSON.stringify(settings)); input.setSettings(settings); if (k === "sound") audio.setVolume(v); },
+  cup: () => window.CUP || null, newCup: o => log.push("newCup:" + JSON.stringify(o)), nextRound: () => log.push("nextRound"),
   camera: () => log.push("camera"), reset: () => log.push("reset")
 });
 input.on("camera", on.camera); input.on("reset", on.reset); input.on("pause", () => document.body.dataset.screen === "pause" ? on.resume() : on.pause());

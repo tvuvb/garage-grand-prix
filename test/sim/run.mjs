@@ -13,6 +13,8 @@ import { goals, medal } from "../../js/medals.js";
 import { createRecorder, createReplay } from "../../js/ghost.js";
 import { createGaps } from "../../js/gaps.js";
 import { createRace, prng, FIELD } from "../../js/race.js";
+import { createCup, restore, round, over, score, standings, lapsAt, ROUNDS } from "../../js/cup.js";
+import { ENGINES, REF, engineLoop } from "../../js/audio.js";
 import { createCameraRig } from "../../js/camera.js";
 import { assist } from "../../js/physics.js";
 let bad = 0; const ok = (name, pass, info = "") => { if (!pass) bad++; console.log(`${pass ? "ok  " : "FAIL"} ${name}${info ? "  " + info : ""}`); };
@@ -136,6 +138,24 @@ for (const kind of ["grass", "gravel"]) {
   const wins = track => { const w = {}; for (let seed = 1; seed <= 16; seed++) { const id = runRace({ playerId: "amggt", difficulty: 1, seed, laps: 3, track }).real.find(r => r.id !== "amggt").id; w[id] = (w[id] || 0) + 1; } return w; };
   const m = wins("monza"), b = wins("budapest"), top = (w, id) => w[id] >= 8 && w[id] < 16 && Object.values(w).every(v => v <= w[id]);
   ok("races follow the circuit: One:1 at Monza, GT3 RS at Budapest", top(m, "one1") && top(b, "gt3rs"), JSON.stringify([m, b])); }
+// ── the cup ──
+{
+  const ids = CARS.map(c => c.id), five = ids.slice(0, 5), places = (...l) => l.map(k => ({ id: five[k] })), play = (...races) => races.reduce((c, r) => score(c, places(...r)), createCup({ car: five[0], difficulty: 1, laps: 3, rivals: five.slice(1) }));
+  const table = c => standings(c).map(r => five.indexOf(r.id) + ":" + r.total).join(" ");
+  ok("cup: points add up and the most points win", table(play([1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [0, 2, 1, 3, 4])) === "0:68 1:58 2:48 3:36 4:30", table(play([1, 0, 2, 3, 4], [0, 1, 2, 3, 4], [0, 2, 1, 3, 4])));
+  const tie = play([0, 1, 2, 3, 4], [1, 0, 2, 3, 4]); ok("cup: with equal points and equal places the latest race decides", standings(tie)[0].id === five[1] && standings(tie)[0].total === standings(tie)[1].total);
+  const wins = play([0, 1, 2, 3, 4], [1, 3, 2, 4, 0], [3, 1, 2, 4, 0]), s = standings(wins), at = k => s.findIndex(r => r.id === five[k]); ok("cup: with equal points a win beats three third places", s[at(0)].total === 45 && s[at(2)].total === 45 && at(0) === at(2) - 1 && s.every((r, i) => r.position === i + 1), table(wins));
+  const whole = play([0, 1, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4]); ok("cup: ends after three races, and a fourth doesn't count", over(whole) && round(whole) === 3 && score(whole, places(1, 0, 2, 3, 4)) === whole && !over(tie));
+  ok("cup: Le Mans takes a third of the laps", ROUNDS.every(id => getTrack(id).id === id) && [1, 3, 5].map(laps => [0, 1, 2].map(n => lapsAt({ laps }, n)).join("")).join() === "111,331,552");
+  const text = JSON.stringify(tie), bent = f => { const c = JSON.parse(text); f(c); return JSON.stringify(c); };
+  ok("cup: comes back from storage, and damaged ones are dropped", JSON.stringify(restore(text, CARS)) === text && [null, "", "{", "[]", "7", bent(c => { c.v = 2; }), bent(c => { c.field[1] = "gone"; }), bent(c => { c.places[0].pop(); }), bent(c => { c.places[0][0] = c.places[0][1]; }), bent(c => { c.laps = 9; }), bent(c => { c.car = five[1]; })].every(t => restore(t, CARS) === null));
+  const r = createRace({ track: getTrack("monza"), playerId: five[2], rivals: [five[4], five[0]], seed: 9 }); ok("cup: a race can be given its rivals", r.cars.map(c => c.id).sort().join() === [five[0], five[2], five[4]].sort().join() && r.player.id === five[2]);
+}
+// ── the Murcielago growls: a good part of its sound lies below the firing note, at every speed of the engine ──
+{
+  const e = ENGINES.murcielago, share = REF.map(rpm => { const x = engineLoop(e, rpm), n = x.length; let low = 0, all = 0; for (let h = 1; h <= 60; h++) { let a = 0, b = 0; const w = 2 * Math.PI * h * 8 / n; for (let i = 0; i < n; i++) { a += x[i] * Math.cos(w * i); b += x[i] * Math.sin(w * i); } const p = a * a + b * b; all += p; if (h % e.cyl) low += p; } return low / all; });
+  ok("the Murcielago's V12 is more than one whining note", share.every(v => v > .4 && v < .75), share.map(v => (v * 100).toFixed(0) + "%").join(" ") + " beside the firing note");
+}
 // ── Le Mans, with and without the chicanes on the Mulsanne Straight ──
 {
   const A = getTrack("lemans"), B = getTrack("lemans-straight"), name = T => T.corners.map(c => c.name).join();
